@@ -62,6 +62,12 @@ class HoverTooltip:
         self._cancel()
         self._job = self.widget.after(self.delay_ms, self._show)
 
+    def update_text(self, text: str, event: tk.Event[Any]) -> None:
+        if self.text != text:
+            self._hide()
+            self.text = text
+            self._schedule(event)
+
     def _cancel(self) -> None:
         if self._job is None:
             return
@@ -344,6 +350,7 @@ class AccountRow(tk.Canvas):
         self._hover_region: str | None = None
         self._action_region = (0, 0, 0, 0)
         self._menu_region = (0, 0, 0, 0)
+        self._quota_tips: list[tuple[tuple[int, int, int, int], str]] = []
         self._font_cache = {name: tkfont.Font(font=font) for name, font in fonts.items()}
 
         self.bind("<Configure>", self._redraw)
@@ -356,11 +363,18 @@ class AccountRow(tk.Canvas):
         identity = account.email_hint or account.display_name
         if account.nickname:
             identity = f"{account.nickname}\n{identity}"
-        HoverTooltip(self, identity, palette)
+        self._identity_tip = identity
+        self._tooltip = HoverTooltip(self, identity, palette)
 
-    def _on_enter(self, _: tk.Event[Any]) -> None:
+    def _update_tip(self, event: tk.Event[Any]) -> None:
+        text = next((tip for box, tip in self._quota_tips if self._contains(box, event.x, event.y)),
+                    self._identity_tip)
+        self._tooltip.update_text(text, event)
+
+    def _on_enter(self, event: tk.Event[Any]) -> None:
         self._hovering = True
         self._redraw()
+        self._update_tip(event)
 
     def _on_leave(self, _: tk.Event[Any]) -> None:
         self._hovering = False
@@ -369,6 +383,7 @@ class AccountRow(tk.Canvas):
         self._redraw()
 
     def _on_motion(self, event: tk.Event[Any]) -> None:
+        self._update_tip(event)
         region = None
         if self._contains(self._menu_region, event.x, event.y):
             region = "menu"
@@ -395,6 +410,7 @@ class AccountRow(tk.Canvas):
 
     def _redraw(self, _: tk.Event[Any] | None = None) -> None:
         self.delete("all")
+        self._quota_tips.clear()
         width = max(1, self.winfo_width())
         if width < 100:
             return
@@ -599,6 +615,9 @@ class AccountRow(tk.Canvas):
         label = quota_window_label(window) if window is not None else slot_label
         remaining = window.remaining_percent if window is not None else None
         value = f"{remaining:.0f}%" if remaining is not None else "--"
+        if remaining is not None:
+            self._quota_tips.append(((left, top, left + quota_width, top + 24),
+                                     f"{label}: {value} remaining\nShared quota: Astra · Sol"))
         color = self._quota_color(remaining) if remaining is not None else self.palette["disabled"]
         self.create_text(
             left + 8,

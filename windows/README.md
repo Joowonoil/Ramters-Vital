@@ -48,7 +48,7 @@ python .\windows\CodexVitalsWindows.pyw
 ## Build the App
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\windows\build.ps1 -Channel Direct -Version 1.1.1
+powershell -ExecutionPolicy Bypass -File .\windows\build.ps1 -Channel Direct -Version 1.1.2
 ```
 
 This produces:
@@ -81,12 +81,12 @@ desktop application that reads and updates the user's local Codex state.
 ## Build the Installer
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\windows\package_release.ps1 -Clean -Version 1.1.1
+powershell -ExecutionPolicy Bypass -File .\windows\package_release.ps1 -Clean -Version 1.1.2
 ```
 
 This produces:
 
-- `%REPO%\\ReleaseArtifacts\\CodexVitals-Windows-1.1.1-Setup.exe`
+- `%REPO%\\ReleaseArtifacts\\CodexVitals-Windows-1.1.2-Setup.exe`
 - the installer SHA-256 file
 - a signed `windows-appcast.xml`
 - GitHub release notes

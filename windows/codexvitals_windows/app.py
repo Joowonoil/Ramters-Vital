@@ -2299,6 +2299,11 @@ class CodexVitalsWindowsApp:
             self._render_empty_state(presentation.search_query)
             return
 
+        if accounts:
+            tk.Label(self.cards_frame, text="GPT", anchor="w", padx=12,
+                     bg=self.palette["panel"], fg=self.palette["text"],
+                     font=self.fonts["body"]).pack(fill="x")
+
         for account in accounts:
             state = self.runtime_states.get(account.id, AccountRuntimeState())
             row = AccountRow(

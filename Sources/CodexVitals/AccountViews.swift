@@ -333,7 +333,7 @@ struct ProviderSectionHeader: View {
     var body: some View {
         HStack(spacing: 7) {
             ProviderIconView(provider: provider, usesProviderColor: true)
-            Text("\(provider.displayName.uppercased()) (\(count))")
+            Text("\(provider == .codex ? "GPT" : provider.displayName.uppercased()) (\(count))")
                 .font(Theme.sectionTitleFont)
                 .foregroundColor(Theme.providerText(for: provider))
             Spacer()
@@ -1381,7 +1381,8 @@ private extension AccountCompactRow {
         )
         .help([
             "\(label): \(String(format: "%.0f%%", pct)) remaining",
-            account.sharedGeminiModels.isEmpty ? nil : "Shared quota: " + account.sharedGeminiModels.joined(separator: " · ")
+            account.accountProvider == .codex ? "Shared quota: Astra · Sol" :
+                (account.sharedGeminiModels.isEmpty ? nil : "Shared quota: " + account.sharedGeminiModels.joined(separator: " · "))
         ].compactMap { $0 }.joined(separator: "\n"))
     }
 }

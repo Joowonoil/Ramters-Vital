@@ -1,6 +1,6 @@
 param(
     [switch]$Clean,
-    [string]$Version = "1.1.1",
+    [string]$Version = "1.1.2",
     [string]$PrivateKeyPath = ""
 )
 
@@ -99,7 +99,7 @@ Set-Content -LiteralPath $hashPath -Value "$hash  $installerName" -Encoding ASCI
 @"
 # Ramter's Vital for Windows $Version
 
-Gemini quota display update for Windows. Hover over the main quota to see which of Neon, Carbon, Argon and Hydrogen share it. Independent model limits still appear separately.
+The account group is now labeled GPT. Hover over a Codex quota to see the remaining percentage, followed by the Astra and Sol shared-quota label.
 
 - Monitor usage across multiple Codex accounts.
 - Enable Gemini in Settings to read quota for the signed-in Antigravity CLI account. Only model allowances returned by the CLI are shown.

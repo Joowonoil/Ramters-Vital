@@ -2,6 +2,10 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.8.4 (macOS) / 1.1.2 (Windows) - 2026-11-30
+
+- The account group is now labeled GPT. Hover over a Codex quota to see the remaining percentage, followed by the Astra and Sol shared-quota label.
+
 ## 1.8.3 (macOS) / 1.1.1 (Windows) - 2026-11-30
 
 - Show shared Gemini limits once. Hover over the main quota to see which of Neon, Carbon, Argon and Hydrogen use it. Independently reported model quotas still appear separately.

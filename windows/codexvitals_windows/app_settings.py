@@ -11,7 +11,7 @@ from pathlib import Path
 from .file_locations import APP_SUPPORT_DIRECTORY, ensure_directories
 
 
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 AUTO_REFRESH_OPTIONS = (5, 15, 30, 60)
 DEFAULT_AUTO_REFRESH_MINUTES = 5
 SETTINGS_FILE = APP_SUPPORT_DIRECTORY / "settings.json"

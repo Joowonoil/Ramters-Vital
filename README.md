@@ -17,9 +17,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.8.3/RamtersVital-1.8.3.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.8.4/RamtersVital-1.8.4.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.1/CodexVitals-Windows-1.1.1-Setup.exe"><strong>Download for Windows</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
 
 <p align="center">
@@ -110,7 +110,7 @@ For experimental Gemini support, the app imports the currently signed-in consume
 
 ### Windows
 
-**Ramter's Vital for Windows 1.1.1** keeps the previous installation and data paths. Download [`CodexVitals-Windows-1.1.1-Setup.exe`](https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.1/CodexVitals-Windows-1.1.1-Setup.exe) from this repository or [ramterstudio.com](https://ramterstudio.com/codex-vitals/). The installer is not Authenticode-signed, so Microsoft Defender SmartScreen may show a warning.
+**Ramter's Vital for Windows 1.1.2** keeps the previous installation and data paths. Download [`CodexVitals-Windows-1.1.2-Setup.exe`](https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe) from this repository or [ramterstudio.com](https://ramterstudio.com/codex-vitals/). The installer is not Authenticode-signed, so Microsoft Defender SmartScreen may show a warning.
 
 ### Build From Source
 
