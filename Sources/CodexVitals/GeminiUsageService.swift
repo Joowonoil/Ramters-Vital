@@ -90,7 +90,12 @@ struct GeminiUsageReport: Decodable {
                     }
                 }
                 let buckets: [Bucket]
-                let displayName: String?
+                private let name: String?
+                private let snakeName: String?
+                var displayName: String? { name ?? snakeName }
+                enum CodingKeys: String, CodingKey {
+                    case buckets, description, name = "displayName", snakeName = "display_name"
+                }
                 let description: String?
             }
             let groups: [Group]
@@ -116,9 +121,13 @@ struct GeminiUsageReport: Decodable {
         let weekly = windows.first { $0.kind == .weekly }
         let details = modelQuotaDetails(groups: groups, now: now)
         let argon = details.first { $0.id == "argon" }?.windows.first { $0.kind == .weekly }
-        let geminiDescription = groups.first {
-            $0.buckets.contains { ["gemini-5h", "gemini-weekly"].contains($0.id) }
-        }?.description
+        let mainGroups = groups.filter {
+            $0.buckets.contains { ["gemini-5h", "gemini-weekly"].contains($0.id) && $0.disabled != true }
+        }
+        var members = mainGroups.flatMap { Self.members(in: $0.description) }
+        members += mainGroups.compactMap { $0.displayName }.filter { $0.hasPrefix("Gemini 4 ") }
+        let geminiDescription = members.isEmpty ? mainGroups.first?.description :
+            Self.memberPrefix + " " + members.joined(separator: ", ")
         return Account(
             id: profile.map { "gemini:\($0.id)" } ?? "gemini:unidentified",
             profileKey: nil,
@@ -146,31 +155,50 @@ struct GeminiUsageReport: Decodable {
         )
     }
 
+    static let memberPrefix = "Models within this group:"
+
+    static func members(in description: String?) -> [String] {
+        guard let description, description.hasPrefix(memberPrefix) else { return [] }
+        return description.dropFirst(memberPrefix.count).split(separator: ",").compactMap {
+            let name = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? nil : name
+        }
+    }
+
     private func modelQuotaDetails(groups: [Command.Quotas.Group], now: Date) -> [ModelQuotaDetail] {
         let mainIDs: Set<String> = ["gemini-5h", "gemini-weekly"]
-        let mainGroups = groups.filter { $0.buckets.contains { mainIDs.contains($0.id) } }
+        let mainGroups = groups.filter { $0.buckets.contains { mainIDs.contains($0.id) && $0.disabled != true } }
         // Only explicit membership lists establish sharing; plan names and marketing text do not.
-        let sharedMembers = mainGroups.flatMap { group -> [String] in
-            let prefix = "Models within this group:"
-            guard let description = group.description, description.hasPrefix(prefix) else { return [] }
-            return description.dropFirst(prefix.count).split(separator: ",").map {
-                $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            }
+        let sharedMembers = mainGroups.flatMap { Self.members(in: $0.description) }
+        func shortName(_ name: String?) -> String? {
+            let prefix = "Gemini 4 "
+            guard let name, name.hasPrefix(prefix), name.count > prefix.count else { return nil }
+            return String(name.dropFirst(prefix.count))
         }
-
-        return ["Argon", "Carbon", "Hydrogen"].compactMap { label in
-            let modelID = label.lowercased()
-            let modelName = "Gemini 4 \(label)"
-            let namedGroups = groups.filter {
-                $0.displayName?.caseInsensitiveCompare(modelName) == .orderedSame
-            }
-            let scoped = groups.flatMap { group in
-                group.buckets.filter { bucket in
-                    !mainIDs.contains(bucket.id) && !bucket.id.hasPrefix("3p-")
-                        && (bucket.id.hasPrefix("gemini-\(modelID)-")
-                            || group.displayName?.caseInsensitiveCompare(modelName) == .orderedSame)
+        var labels = Set(sharedMembers.compactMap { shortName($0) })
+        var scopedByModel: [String: [Command.Quotas.Group.Bucket]] = [:]
+        for group in groups {
+            let named = shortName(group.displayName)
+            if let named { labels.insert(named) }
+            for bucket in group.buckets where !mainIDs.contains(bucket.id) && !bucket.id.hasPrefix("3p-") {
+                let parts = bucket.id.split(separator: "-")
+                var label = named
+                if label == nil, parts.count >= 3, parts.first == "gemini", ["5h", "weekly"].contains(parts.last) {
+                    var slug = parts.dropFirst().dropLast()
+                    if slug.last == "wtu" { slug = slug.dropLast() }
+                    if !slug.isEmpty { label = slug.joined(separator: "-").capitalized }
+                }
+                if let label {
+                    labels.insert(label)
+                    scopedByModel[label.lowercased(), default: []].append(bucket)
                 }
             }
+        }
+        return labels.sorted().compactMap { label in
+            let modelID = label.lowercased()
+            let modelName = "Gemini 4 \(label)"
+            let namedGroups = groups.filter { $0.displayName?.caseInsensitiveCompare(modelName) == .orderedSame }
+            let scoped = scopedByModel[modelID] ?? []
             let activeBuckets = scoped.filter { $0.disabled != true }
             if !activeBuckets.isEmpty {
                 var durations = Set<Double>()
@@ -187,7 +215,7 @@ struct GeminiUsageReport: Decodable {
                 )
             }
             // Hydrogen already has the main Gemini row, so do not duplicate it.
-            let explicitlyShared = sharedMembers.contains(modelName.lowercased())
+            let explicitlyShared = sharedMembers.contains { $0.caseInsensitiveCompare(modelName) == .orderedSame }
                 || namedGroups.contains { $0.buckets.contains { mainIDs.contains($0.id) && $0.disabled != true } }
             if label != "Hydrogen", scoped.isEmpty, explicitlyShared {
                 return ModelQuotaDetail(id: modelID, label: label, sharesMainQuota: true)

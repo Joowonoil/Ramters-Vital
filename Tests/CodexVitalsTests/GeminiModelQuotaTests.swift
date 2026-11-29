@@ -28,7 +28,7 @@ final class GeminiModelQuotaTests: XCTestCase {
         XCTAssertTrue(account.supplementaryQuotas.allSatisfy(\.sharesMainQuota))
         XCTAssertTrue(account.supplementaryQuotas.allSatisfy { $0.windows.isEmpty })
         XCTAssertNil(account.argonQuotaWindow)
-        XCTAssertEqual(account.supplementaryQuotaRowCount, 2)
+        XCTAssertEqual(account.supplementaryQuotaRowCount, 0)
         XCTAssertTrue(account.supplementaryQuotas.last?.tooltip.contains("not an additional allowance") == true)
     }
 
@@ -83,6 +83,23 @@ final class GeminiModelQuotaTests: XCTestCase {
         XCTAssertEqual(carbon.windows.map(\.label), ["5h", "1w"])
         XCTAssertEqual(carbon.windows.map(\.remainingPercent), [70, 35])
         XCTAssertEqual(account.supplementaryQuotaRowCount, 2)
+    }
+
+    func testServerModelsShareOneSummaryButIndependentFutureModelKeepsItsMeter() throws {
+        let members = ["Gemini 4 Neon", "Gemini 4 Carbon", "Gemini 4 Argon", "Gemini 4 Hydrogen", "Orchestrator (Neon)", "Gemini 3.8 Flash"]
+        let account = try account(members: (members + ["Gemini 4 Neon"]).joined(separator: ", "),
+                                  groups: [["buckets": [bucket("sample", remaining: 0.27)]]])
+        XCTAssertEqual(account.sharedGeminiModels, ["Neon", "Carbon", "Argon", "Hydrogen"])
+        XCTAssertEqual(account.independentQuotas.map(\.label), ["Sample"])
+        XCTAssertEqual(account.independentQuotas.first?.windows.first?.remainingPercent, 27)
+    }
+
+    func testIndependentCarbonIsRemovedFromHoverList() throws {
+        let a = try account(members: "Orchestrator (Argon), Gemini 3.8 Flash, Gemini 4 Carbon, Gemini 4 Neon",
+                            groups: [group("Carbon", buckets: [bucket("carbon", remaining: 0.3)])])
+        XCTAssertEqual(a.sharedGeminiModels, ["Neon"])
+        XCTAssertEqual(a.independentQuotas.map(\.label), ["Carbon"])
+        XCTAssertEqual(a.supplementaryQuotaRowCount, 1)
     }
 
     func testSnapshotsPreserveAndAgeIndependentAndSharedModels() throws {

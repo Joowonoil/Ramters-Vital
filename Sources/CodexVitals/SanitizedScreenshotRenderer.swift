@@ -177,7 +177,7 @@ enum SanitizedScreenshotRenderer {
                 viewModel.accounts[index].geminiQuotaDetails = [sharedArgon,
                     ModelQuotaDetail(id: "carbon", label: "Carbon", sharesMainQuota: true),
                 ]
-                viewModel.accounts[index].geminiQuotaDescription = "Models within this group: Gemini 4 Hydrogen, Gemini 3.8 Flash, Gemini 4 Argon, Gemini 4 Carbon"
+                viewModel.accounts[index].geminiQuotaDescription = "Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Hydrogen, Orchestrator (Neon), Orchestrator (Carbon), Orchestrator (Argon), Gemini 3.8 Flash"
             case "carbon-unknown":
                 viewModel.accounts[index].geminiQuotaDetails = [sharedArgon,
                     ModelQuotaDetail(id: "carbon", label: "Carbon"),

@@ -7,7 +7,7 @@ try {
     if ($sample.product -ne 'antigravity' -or $mail.Length -gt 254 -or $mail -notmatch '^[^\s@\p{C}]+@[^\s@\p{C}]+$') { return }
     $quotas = [ordered]@{}
     foreach ($prop in $sample.quota.PSObject.Properties) {
-        if ($prop.Name -cnotmatch '^gemini-(?:(?:argon|carbon|hydrogen)-)?(?:5h|weekly)$') { continue }
+        if ($prop.Name -cnotmatch '^gemini-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?(?:5h|weekly)$') { continue }
         $w = $prop.Value
         $value = $w.remaining_fraction
         if ($w.disabled -eq $true -or $null -eq $value -or $value -is [bool] -or $value -is [string]) { continue }

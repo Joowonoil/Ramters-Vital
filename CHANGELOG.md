@@ -2,6 +2,10 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.8.3 (macOS) / 1.1.1 (Windows) - 2026-11-30
+
+- Show shared Gemini limits once. Hover over the main quota to see which of Neon, Carbon, Argon and Hydrogen use it. Independently reported model quotas still appear separately.
+
 ## 1.8.2 - 2026-11-20
 
 - Turn Codex, Claude, and Gemini usage tracking on or off independently in Settings. Turning tracking off hides the provider and skips usage refreshes without deleting accounts or signing out.

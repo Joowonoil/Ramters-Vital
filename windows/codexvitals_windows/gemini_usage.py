@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -24,7 +25,15 @@ class Window:
 class ModelQuota:
     label: str
     windows: tuple[Window, ...]
-    shared: bool = False
+    members: tuple[str, ...] = ()
+
+
+def shared_quota_tooltip(quotas):
+    members = {s.casefold() for q in quotas if q.label == "Gemini" for s in q.members}
+    separate = {q.label.casefold() for q in quotas if q.label != "Gemini"}
+    names = [s for s in ("Neon", "Carbon", "Argon", "Hydrogen")
+             if f"gemini 4 {s.casefold()}" in members and s.casefold() not in separate]
+    return "Shared quota: " + " · ".join(names) if names else None
 
 
 def _reset(value):
@@ -49,14 +58,13 @@ def parse_report(data):
     if not isinstance(groups, list):
         raise UsageUnavailable(unavailable)
 
-    labels = ("Gemini", "Argon", "Carbon", "Hydrogen")
-    models = {f"gemini 4 {label.lower()}": label for label in labels[1:]}
-    windows = {label: {} for label in labels}
-    shared, scoped = set(), set()
+    windows = {"Gemini": {}}
+    members = {}
     for group in groups:
         if not isinstance(group, dict) or not isinstance(group.get("buckets"), list):
             continue
-        named = models.get(str(group.get("displayName", "")).lower())
+        name = group.get("displayName") or group.get("display_name")
+        named = name.removeprefix("Gemini 4 ") if isinstance(name, str) and name.startswith("Gemini 4 ") else None
         for bucket in group["buckets"]:
             if not isinstance(bucket, dict):
                 continue
@@ -64,21 +72,21 @@ def parse_report(data):
             if not isinstance(key, str) or key.startswith("3p-"):
                 continue
             main = key in ("gemini-5h", "gemini-weekly")
-            label = "Gemini" if main else next(
-                (s for s in labels[1:] if key.startswith(f"gemini-{s.lower()}-")), named)
+            match = re.fullmatch(r"gemini-([a-z0-9]+(?:-[a-z0-9]+)*?)(?:-wtu)?-(?:5h|weekly)", key)
+            label = "Gemini" if main else (named or (match[1].title() if match else None))
             if label is None:
                 continue
-            if not main:
-                scoped.add(label)
             if bucket.get("disabled") is True:
                 continue
             if main:
-                if named:
-                    shared.add(named)
                 desc = group.get("description")
                 prefix = "Models within this group:"
                 if isinstance(desc, str) and desc.startswith(prefix):
-                    shared.update(models.get(s.strip().lower()) for s in desc[len(prefix):].split(","))
+                    for member in map(str.strip, desc[len(prefix):].split(",")):
+                        if member:
+                            members.setdefault(member.casefold(), member)
+                if named:
+                    members.setdefault(name.casefold(), name)
             period = {"5h": "5h", "weekly": "1w", "1w": "1w"}.get(str(bucket.get("window")))
             fraction = bucket.get("remaining_fraction", bucket.get("remainingFraction"))
             if (not period or (key.endswith("-5h") and period != "5h")
@@ -86,15 +94,13 @@ def parse_report(data):
                     or type(fraction) not in (int, float) or not 0 <= fraction <= 1):
                 continue
             reset = _reset(bucket.get("reset_time", bucket.get("resetTime")))
-            windows[label].setdefault(period, Window(period, fraction * 100, reset))
+            windows.setdefault(label, {}).setdefault(period, Window(period, fraction * 100, reset))
     if not windows["Gemini"]:
         raise UsageUnavailable(unavailable)
     result = []
-    for label in labels:
-        if windows[label]:
-            result.append(ModelQuota(label, tuple(windows[label][p] for p in ("5h", "1w") if p in windows[label])))
-        elif label in shared and label not in scoped and label != "Hydrogen":
-            result.append(ModelQuota(label, (), True))
+    for label, periods in windows.items():
+        result.append(ModelQuota(label, tuple(periods[p] for p in ("5h", "1w") if p in periods),
+                                 tuple(members.values()) if label == "Gemini" else ()))
     return tuple(result)
 
 

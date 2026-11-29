@@ -2326,12 +2326,15 @@ class CodexVitalsWindowsApp:
         if show_claude or show_gemini:
             panel = tk.Frame(self.cards_frame, bg=self.palette["panel"], padx=12, pady=6)
             panel.pack(fill="x")
-            def line(label, detail):
+            def line(label, detail, tooltip=None):
                 row = tk.Frame(panel, bg=self.palette["panel"])
                 row.pack(fill="x")
                 for value, side, color in ((label, "left", "text"), (detail, "right", "muted")):
-                    tk.Label(row, text=value, font=self.fonts["body_small"], bg=self.palette["panel"],
-                             fg=self.palette[color]).pack(side=side, pady=2)
+                    widget = tk.Label(row, text=value, font=self.fonts["body_small"], bg=self.palette["panel"],
+                                      fg=self.palette[color])
+                    widget.pack(side=side, pady=2)
+                    if tooltip and side == "right":
+                        HoverTooltip(widget, tooltip, self.palette)
         if show_claude:
             head = tk.Frame(panel, bg=self.palette["panel"])
             head.pack(fill="x")
@@ -2364,7 +2367,8 @@ class CodexVitalsWindowsApp:
                 for w in quota.windows:
                     reset = w.resets_at.astimezone().strftime("%b %d %H:%M") if w.resets_at else ""
                     parts.append(f"{w.period}  {w.remaining:.0f}%  {reset}".rstrip())
-                line(quota.label, "Uses Gemini quota" if quota.shared else "     ".join(parts))
+                line(quota.label, "     ".join(parts),
+                     gemini_usage.shared_quota_tooltip(self.gemini_rows) if quota.label == "Gemini" else None)
             for email, plan, ts, readings in self.gemini_accounts:
                 if query and query not in "gemini antigravity cli" and query not in email.casefold():
                     continue

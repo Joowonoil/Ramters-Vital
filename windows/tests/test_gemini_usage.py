@@ -21,7 +21,7 @@ class GeminiUsageTests(unittest.TestCase):
                          [("1w", 0, None)])
 
     def test_shared_and_independent(self):
-        main, argon, carbon = gemini.parse_report(report(
+        main, argon = gemini.parse_report(report(
             {"description": "Models within this group: Gemini 4 Hydrogen, Gemini 4 Carbon",
              "buckets": [bucket("gemini-5h", "5h", .2)]},
             {"buckets": [bucket("gemini-argon-weekly", "1w", .32, resetTime="2026-01-02T12:30:00Z"),
@@ -29,7 +29,7 @@ class GeminiUsageTests(unittest.TestCase):
         self.assertEqual(main.windows[0].remaining, 20)
         self.assertEqual((argon.label, argon.windows[0].remaining), ("Argon", 32))
         self.assertEqual(argon.windows[0].resets_at.hour, 12)
-        self.assertEqual((carbon.label, carbon.shared, carbon.windows), ("Carbon", True, ()))
+        self.assertEqual(main.members, ("Gemini 4 Hydrogen", "Gemini 4 Carbon"))
 
     def test_no_guessed_windows_or_raw_errors(self):
         for bad in [None, {}, {"status": "ERROR", "message": "private test value"},
@@ -38,6 +38,25 @@ class GeminiUsageTests(unittest.TestCase):
                     report({"buckets": [bucket("gemini-weekly", "1w", 1, disabled=True)]})]:
             with self.subTest(bad=bad), self.assertRaisesRegex(gemini.UsageUnavailable, "^Gemini did not return"):
                 gemini.parse_report(bad)
+
+    def test_report_driven_members_and_future_scoped_model(self):
+        members = ("Gemini 4 Neon", "Gemini 4 Carbon", "Gemini 4 Argon", "Gemini 4 Hydrogen", "Orchestrator (Neon)")
+        main, model = gemini.parse_report(report(
+            {"description": "Models within this group: " + ", ".join((*members, members[0])),
+             "buckets": [bucket("gemini-weekly", "weekly", 1), bucket("gemini-5h", "5h", .8)]},
+            {"buckets": [bucket("gemini-sample-wtu-weekly", "weekly", .27)]}))
+        self.assertEqual(main.members, members)
+        self.assertEqual([w.period for w in main.windows], ["5h", "1w"])
+        self.assertEqual((model.label, model.windows[0].remaining), ("Sample", 27))
+        self.assertEqual(gemini.shared_quota_tooltip((main, model)), "Shared quota: Neon · Carbon · Argon · Hydrogen")
+
+    def test_hover_omits_independent_carbon_and_other_models(self):
+        main, carbon = gemini.parse_report(report(
+            {"description": "Models within this group: Gemini 4 Carbon, Gemini 3.8 Flash, Orchestrator (Argon), Gemini 4 Neon",
+             "buckets": [bucket("gemini-weekly", "weekly", 1)]},
+            {"buckets": [bucket("gemini-carbon-weekly", "weekly", .3)]}))
+        self.assertEqual(gemini.shared_quota_tooltip((main, carbon)), "Shared quota: Neon")
+        self.assertIsNone(gemini.shared_quota_tooltip((carbon,)))
 
     def test_no_auto_login_on_failed_preflight(self):
         with patch.dict("os.environ", {"LOCALAPPDATA": str(gemini.Path.cwd())}), \

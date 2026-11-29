@@ -15,7 +15,7 @@ ENTRY = {"type": "command", "stack_with_default": True, "command":
          'powershell.exe -NoLogo -NoProfile -NonInteractive -Command '
          '"& ([IO.Path]::Combine([Environment]::GetFolderPath(\'LocalApplicationData\'),'
          "'RamterStudio','Vital','Gemini','GeminiStatus.ps1'))\""}
-KEY = re.compile(r"gemini-(?:(argon|carbon|hydrogen)-)?(5h|weekly)")
+KEY = re.compile(r"gemini-(?:([a-z0-9]+(?:-[a-z0-9]+)*?)(?:-wtu)?-)?(5h|weekly)")
 
 
 def folder():

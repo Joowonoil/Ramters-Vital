@@ -2,7 +2,7 @@ param(
     [switch]$Clean,
     [ValidateSet("Direct", "Store")]
     [string]$Channel = "Direct",
-    [string]$Version = "1.1.0"
+    [string]$Version = "1.1.1"
 )
 
 $ErrorActionPreference = "Stop"

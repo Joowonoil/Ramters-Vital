@@ -160,8 +160,21 @@ struct Account: Identifiable, Equatable, Codable, Sendable {
         return []
     }
 
+    var sharedGeminiModels: [String] {
+        guard isGeminiAccount else { return [] }
+        let reported = GeminiUsageReport.members(in: geminiQuotaDescription)
+        let legacy = supplementaryQuotas.filter(\.sharesMainQuota).map { "Gemini 4 " + $0.label }
+        let members = Set((reported + legacy).map { $0.lowercased() })
+        let separate = Set(independentQuotas.map { $0.id.lowercased() })
+        return ["Neon", "Carbon", "Argon", "Hydrogen"].filter {
+            members.contains("gemini 4 " + $0.lowercased()) && !separate.contains($0.lowercased())
+        }
+    }
+
+    var independentQuotas: [ModelQuotaDetail] { supplementaryQuotas.filter { !$0.sharesMainQuota } }
+
     var supplementaryQuotaRowCount: Int {
-        supplementaryQuotas.reduce(0) { $0 + $1.rowCount }
+        independentQuotas.reduce(0) { $0 + $1.rowCount }
     }
 
     var emailPrefix: String {

@@ -902,7 +902,7 @@ struct AccountCompactRow: View {
                 planCycleText(width: layout.planCycleWidth)
             }
 
-            ForEach(account.supplementaryQuotas) { detail in
+            ForEach(account.independentQuotas) { detail in
                 supplementaryQuotaRows(detail, layout: layout, width: width)
             }
         }
@@ -1381,7 +1381,7 @@ private extension AccountCompactRow {
         )
         .help([
             "\(label): \(String(format: "%.0f%%", pct)) remaining",
-            account.isGeminiAccount ? account.geminiQuotaDescription : nil
+            account.sharedGeminiModels.isEmpty ? nil : "Shared quota: " + account.sharedGeminiModels.joined(separator: " · ")
         ].compactMap { $0 }.joined(separator: "\n"))
     }
 }
