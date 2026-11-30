@@ -2,6 +2,11 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.11.2 - 2026-12-01
+
+- The lamp beside the account signed in on this Mac now breathes: it dims and brightens slowly, all lamps in step. It holds still with Reduce Motion on and in Low Power Mode. The motion is run by the system's compositor and costs the app no CPU.
+- The Crystal style is brighter in both light and dark mode, and shows what is behind it as clearly as before.
+
 ## 1.11.1 - 2026-12-01
 
 - In the glass panel styles, the account signed in on this Mac is no longer washed in green. Its row is lifted on a pane of its own, or on a lens in Lens and Crystal, and a small green lamp is lit beside it. Green now only says how much of a limit is left. Classic is unchanged.

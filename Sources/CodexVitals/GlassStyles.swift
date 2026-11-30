@@ -36,7 +36,7 @@ struct PanelBackground: View {
         case .lens:
             dark ? Color.black.opacity(0.24) : Color.white.opacity(0.26)
         case .crystal:
-            dark ? Color.black.opacity(0.42) : Color.white.opacity(0.40)
+            CrystalVeil(dark: dark)
         case .smoke:
             ZStack(alignment: .top) {
                 dark ? Color(red: 0.055, green: 0.065, blue: 0.085).opacity(0.66)
@@ -47,6 +47,33 @@ struct PanelBackground: View {
                     startPoint: .top, endPoint: .bottom
                 )
                 .frame(height: 110)
+            }
+        }
+    }
+}
+
+/// What Crystal's clear glass is veiled with.
+///
+/// Clear glass is dim, and text needs something to stand on. More white in the veil would brighten the pane
+/// but also hide more of what is behind it. So in light mode the veil stays as thin as it was and light is
+/// added on top of it instead: everything gets brighter by the same amount and stays as visible as before.
+/// In dark mode a grey veil in place of a black one does the same thing.
+///
+/// Measured on macOS 27.2 over a dark window, a white one and a colourful wallpaper: +0.10 of luminance in
+/// light mode and +0.06 in dark mode, with the difference between the bright and the dark backdrop unchanged.
+struct CrystalVeil: View {
+    let dark: Bool
+
+    var body: some View {
+        // Shaped like the window. The glass clips what it holds, but the veil should not depend on that.
+        let shape = RoundedRectangle(cornerRadius: PanelStyle.crystalCornerRadius, style: .continuous)
+        if dark {
+            shape.fill(Color(white: 0.14).opacity(0.42))
+        } else {
+            ZStack {
+                shape.fill(Color.white.opacity(0.40))
+                // Reaches the glass only while nothing between here and the window masks its contents.
+                shape.fill(Color.white.opacity(0.10)).blendMode(.plusLighter)
             }
         }
     }
@@ -300,30 +327,5 @@ struct ActiveRowBackground: View {
                 }
                 .shadow(color: .black.opacity(dark ? 0.30 : 0.10), radius: 5, y: 2)
         }
-    }
-}
-
-/// The pilot lamp of the account that is signed in on this Mac.
-///
-/// In dark mode it is a white-hot core with a green halo. On a bright pane a white core would vanish and leave
-/// a pale ring, so in light mode the lamp is a solid green bead with a smaller halo.
-struct ActiveRowLamp: View {
-    @Environment(\.colorScheme) private var scheme
-    static let diameter: CGFloat = 5.5
-
-    var body: some View {
-        let dark = scheme == .dark
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: dark ? [.white, Theme.healthyAccent] : [Color(hex: "8CF0A6"), Color(hex: "23B851")],
-                    center: .center, startRadius: 0, endRadius: dark ? 3.2 : Self.diameter / 2
-                )
-            )
-            .frame(width: Self.diameter, height: Self.diameter)
-            .shadow(color: Theme.healthyAccent.opacity(dark ? 0.95 : 0.75), radius: dark ? 3 : 2.5)
-            .shadow(color: Theme.healthyAccent.opacity(dark ? 0.55 : 0.35), radius: dark ? 7 : 5)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }

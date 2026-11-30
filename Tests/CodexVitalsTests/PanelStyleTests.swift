@@ -86,6 +86,30 @@ final class PanelStyleTests: XCTestCase {
         }
     }
 
+    // MARK: - The lamp's breath
+
+    func testTheLampNeverGoesOutAndTheLightAroundItFadesFurtherThanTheBead() {
+        let dimmest = LampView.dimmest
+        XCTAssertGreaterThanOrEqual(dimmest.bead, 0.5)
+        XCTAssertLessThan(dimmest.glow, dimmest.bead)
+        XCTAssertLessThan(dimmest.bloom, dimmest.glow)
+        XCTAssertGreaterThan(dimmest.bloom, 0)
+
+        XCTAssertEqual(LampView.opacity(dimmest: 0.3, at: 0), 1)
+        XCTAssertEqual(LampView.opacity(dimmest: 0.3, at: 1), 0.3, accuracy: 0.0001)
+        XCTAssertEqual(LampView.opacity(dimmest: 0.3, at: 0.5), 0.65, accuracy: 0.0001)
+        XCTAssertEqual(LampView.opacity(dimmest: 0.3, at: 7), 0.3, accuracy: 0.0001)
+    }
+
+    func testTheLampIsStillWhenMotionIsUnwantedOrNobodyCanSeeIt() {
+        XCTAssertTrue(LampView.shouldBreathe(allowed: true, inWindow: true, lowPower: false))
+        // Reduce Motion, or a preview holding still.
+        XCTAssertFalse(LampView.shouldBreathe(allowed: false, inWindow: true, lowPower: false))
+        // The panel is closed.
+        XCTAssertFalse(LampView.shouldBreathe(allowed: true, inWindow: false, lowPower: false))
+        XCTAssertFalse(LampView.shouldBreathe(allowed: true, inWindow: true, lowPower: true))
+    }
+
     // MARK: - Where the Crystal window goes
 
     func testTheWindowHangsCentredUnderTheStatusItem() {

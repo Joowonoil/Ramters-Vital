@@ -19,6 +19,8 @@ enum PanelStyle: String, CaseIterable, Identifiable {
     case crystal
 
     static let userDefaultsKey = "panelStyle"
+    /// The corners of the Crystal style's window.
+    static let crystalCornerRadius: CGFloat = 24
 
     var id: String { rawValue }
 

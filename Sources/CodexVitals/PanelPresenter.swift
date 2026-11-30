@@ -263,7 +263,7 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
 /// It floats above ordinary windows but below alerts, so the alerts the panel raises are never hidden behind it.
 @available(macOS 26.0, *)
 final class CrystalPanel: NSPanel {
-    static let cornerRadius: CGFloat = 24
+    static let cornerRadius = PanelStyle.crystalCornerRadius
 
     var onCancel: (() -> Void)?
     private let glass = NSGlassEffectView()
@@ -296,22 +296,19 @@ final class CrystalPanel: NSPanel {
         onCancel?()
     }
 
+    /// The glass clips what it holds to its own shape. The view is deliberately not masked as well: a mask
+    /// would composite the panel off screen first, and the light the Crystal veil adds to the glass would
+    /// then have nothing to be added to.
     func embed(_ view: NSView) {
         view.removeFromSuperview()
-        view.wantsLayer = true
-        view.layer?.cornerRadius = Self.cornerRadius
-        view.layer?.cornerCurve = .continuous
-        view.layer?.masksToBounds = true
         view.autoresizingMask = [.width, .height]
         glass.contentView = view
         invalidateShadow()
     }
 
-    /// Hands the view back the way it came, so the popover gets it with square corners.
+    /// Hands the view back for the popover.
     func release(_ view: NSView) {
         if glass.contentView === view { glass.contentView = nil }
-        view.layer?.cornerRadius = 0
-        view.layer?.masksToBounds = false
     }
 }
 #endif

@@ -13,9 +13,12 @@ import SwiftUI
 ///
 ///     GLASS_OUT=<dir> GLASS_SHOTS="smoke:dark:list,crystal:light:settings" CodexVitals --glass-preview
 ///     GLASS_OUT=<dir> GLASS_MECHANICS=1 CodexVitals --glass-preview
+///     GLASS_OUT=<dir> GLASS_SHOTS="" GLASS_BREATH=1 CodexVitals --glass-preview
 ///
 /// A shot is `style:light|dark:list|rows|stress|settings|empty`. The second form drives the presenter through
-/// opening, growing, changing hosts and closing, and writes what it measured to `mechanics.txt`.
+/// opening, growing, changing hosts and closing, and writes what it measured to `mechanics.txt`. The third
+/// photographs the lamp at the top and the bottom of its breath and measures what the breathing costs.
+/// In ordinary shots every lamp is held at its brightest.
 @MainActor
 final class GlassPreview {
     static let shared = GlassPreview()
@@ -82,6 +85,8 @@ final class GlassPreview {
             guard parts.count == 3, let style = PanelStyle(rawValue: parts[0]) else { return nil }
             return Shot(name: item.replacingOccurrences(of: ":", with: "-"), style: style, dark: parts[1] == "dark", scene: parts[2])
         }
+        // A photograph wants every lamp at the same point of its breath: the brightest.
+        LampView.previewFreeze = 0
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.run(0) }
     }
 
@@ -123,7 +128,10 @@ final class GlassPreview {
     private func run(_ index: Int) {
         presenter?.close()
         presenter = nil
-        guard index < shots.count else { finish() }
+        guard index < shots.count else {
+            if env["GLASS_BREATH"] == "1" { runBreath() } else { finish() }
+            return
+        }
         let shot = shots[index]
         let presenter = makePanel(style: shot.style, dark: shot.dark, scene: shot.scene)
         presenter.show()
@@ -154,6 +162,103 @@ final class GlassPreview {
         process.arguments = ["-x", "-R", rect, outDir.appendingPathComponent("\(name).png").path]
         try? process.run()
         process.waitUntilExit()
+    }
+
+    // MARK: - The lamp's breath
+
+    private func cpuSeconds() -> Double {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        return Double(usage.ru_utime.tv_sec) + Double(usage.ru_utime.tv_usec) / 1e6
+            + Double(usage.ru_stime.tv_sec) + Double(usage.ru_stime.tv_usec) / 1e6
+    }
+
+    /// The share of one core this process used over the next `seconds`.
+    private func measure(_ label: String, for seconds: Double, then next: @escaping () -> Void) {
+        let cpu = cpuSeconds()
+        let wall = ProcessInfo.processInfo.systemUptime
+        after(seconds) {
+            let share = (self.cpuSeconds() - cpu) / (ProcessInfo.processInfo.systemUptime - wall) * 100
+            self.note(String(format: "%@: %.2f%% of a core over %.1f s", label, share, seconds))
+            next()
+        }
+    }
+
+    private func lamps(in view: NSView?) -> [LampView] {
+        guard let view else { return [] }
+        return (view as? LampView).map { [$0] } ?? view.subviews.flatMap { lamps(in: $0) }
+    }
+
+    private func lampReport() -> String {
+        let all = lamps(in: controller?.view)
+        return "lamps=\(all.count) breathing=\(all.filter(\.isBreathingForPreview).count)"
+    }
+
+    private func still(_ name: String, style: PanelStyle, dark: Bool, at point: Float, then next: @escaping () -> Void) {
+        presenter?.close()
+        LampView.previewFreeze = point
+        let presenter = makePanel(style: style, dark: dark, scene: "rows")
+        presenter.show()
+        self.presenter = presenter
+        after(1.1) {
+            self.capture(name)
+            next()
+        }
+    }
+
+    /// Photographs the lamp at the top and the bottom of its breath, then lets it breathe and measures what
+    /// that costs: with the panel open in the popover, closed, and open in the Crystal window, where the
+    /// window is hidden and shown again rather than left.
+    private func runBreath() {
+        still("breath-dark-bright", style: .smoke, dark: true, at: 0) {
+            self.measure("held still, panel open", for: 2.5) {
+                self.still("breath-dark-dim", style: .smoke, dark: true, at: 1) {
+                    self.still("breath-light-bright", style: .smoke, dark: false, at: 0) {
+                        self.still("breath-light-dim", style: .smoke, dark: false, at: 1) {
+                            self.live()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func live() {
+        presenter?.close()
+        LampView.previewFreeze = nil
+        let presenter = makePanel(style: .smoke, dark: true, scene: "rows")
+        presenter.show()
+        self.presenter = presenter
+        after(1.2) {
+            self.note("popover open: \(self.lampReport())")
+            self.measure("breathing, panel open", for: 4) {
+                presenter.close()
+                self.measure("panel closed", for: 2.5) {
+                    presenter.show()
+                    self.after(1.0) {
+                        self.note("popover opened again: \(self.lampReport())")
+                        presenter.close()
+                        let crystal = self.makePanel(style: .crystal, dark: true, scene: "rows")
+                        crystal.show()
+                        self.presenter = crystal
+                        self.after(1.2) {
+                            self.note("crystal window open: \(self.lampReport())")
+                            self.measure("breathing, crystal window open", for: 2) {
+                                crystal.close()
+                                self.after(0.5) {
+                                    crystal.show()
+                                    self.after(1.0) {
+                                        self.note("crystal window shown again: \(self.lampReport())")
+                                        crystal.close()
+                                        self.finish()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Mechanics
