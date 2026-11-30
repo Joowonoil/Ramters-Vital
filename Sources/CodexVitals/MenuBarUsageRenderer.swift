@@ -44,8 +44,8 @@ enum MenuBarUsageRenderer {
             case (2, .inside): self.init(rowPitch: 10.5, barHeight: 9, barWidth: 30, markerSize: 8, fontSize: 7)
             case (2, .beside): self.init(rowPitch: 10, barHeight: 5, barWidth: 26, markerSize: 8, fontSize: 8.5)
             case (2, .off): self.init(rowPitch: 8, barHeight: 5, barWidth: 26, markerSize: 7.5, fontSize: 0)
-            case (_, .beside), (_, .inside):
-                self.init(rowPitch: 7, barHeight: 4, barWidth: 26, markerSize: 6.5, fontSize: 6.5)
+            case (_, .inside): self.init(rowPitch: 7.5, barHeight: 6.25, barWidth: 28, markerSize: 6.5, fontSize: 6.5)
+            case (_, .beside): self.init(rowPitch: 7, barHeight: 4, barWidth: 26, markerSize: 6.5, fontSize: 6.5)
             case (_, .off): self.init(rowPitch: 6.5, barHeight: 4, barWidth: 26, markerSize: 6, fontSize: 0)
             }
         }
@@ -72,9 +72,9 @@ enum MenuBarUsageRenderer {
         let percentColumn: CGFloat
         let size: NSSize
 
-        init(symbolSize: NSSize, lines: [MenuBarUsageLine], percent requested: MenuBarUsageSettings.PercentPlacement) {
+        init(symbolSize: NSSize, lines: [MenuBarUsageLine], percent: MenuBarUsageSettings.PercentPlacement) {
             self.lines = lines
-            percent = effectivePlacement(requested, lineCount: lines.count)
+            self.percent = percent
             metrics = Metrics(lineCount: lines.count, percent: percent)
             font = NSFont.monospacedDigitSystemFont(
                 ofSize: metrics.fontSize, weight: percent == .inside ? .bold : .medium
@@ -122,13 +122,6 @@ enum MenuBarUsageRenderer {
 
     static func animates(lines: [MenuBarUsageLine], palette: MenuBarUsageSettings.Palette) -> Bool {
         lines.contains { usesRainbow($0, palette: palette) }
-    }
-
-    /// Three bars are too thin to hold digits, so that case moves the percentage beside them.
-    static func effectivePlacement(
-        _ percent: MenuBarUsageSettings.PercentPlacement, lineCount: Int
-    ) -> MenuBarUsageSettings.PercentPlacement {
-        percent == .inside && lineCount > 2 ? .beside : percent
     }
 
     static func image(

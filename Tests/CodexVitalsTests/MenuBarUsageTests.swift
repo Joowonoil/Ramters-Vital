@@ -203,17 +203,19 @@ final class MenuBarUsageTests: XCTestCase {
     }
 
     @MainActor
-    func testThreeLinesShowThePercentageBesideTheBars() {
+    func testEveryLineCountCanHoldThePercentageInsideTheBars() {
         let symbol = NSImage(size: NSSize(width: 16, height: 16))
-        let lines = [MenuBarUsageLine(percent: 62), MenuBarUsageLine(percent: 81), MenuBarUsageLine(percent: 45)]
-        func width(_ percent: MenuBarUsageSettings.PercentPlacement) -> CGFloat {
-            MenuBarUsageRenderer.image(symbol: symbol, lines: lines, percent: percent, palette: .standard, isDark: false)
-                .size.width
+        for count in 1...MenuBarUsageSettings.maxLines {
+            let lines = (0..<count).map { MenuBarUsageLine(percent: Double(40 + $0 * 20)) }
+            func width(_ percent: MenuBarUsageSettings.PercentPlacement) -> CGFloat {
+                MenuBarUsageRenderer.image(
+                    symbol: symbol, lines: lines, percent: percent, palette: .standard, isDark: false
+                ).size.width
+            }
+            // Inside needs no column beside the bars, so it is narrower than Beside and wider than no percentage.
+            XCTAssertLessThan(width(.inside), width(.beside), "\(count) lines")
+            XCTAssertGreaterThan(width(.inside), width(.off), "\(count) lines")
         }
-
-        XCTAssertEqual(MenuBarUsageRenderer.effectivePlacement(.inside, lineCount: 2), .inside)
-        XCTAssertEqual(MenuBarUsageRenderer.effectivePlacement(.inside, lineCount: 3), .beside)
-        XCTAssertEqual(width(.inside), width(.beside))
     }
 
     @MainActor

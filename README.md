@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.9.0/RamtersVital-1.9.0.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.9.1/RamtersVital-1.9.1.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -103,7 +103,7 @@ On macOS, turn on **Settings → Menu Bar Usage** to keep remaining quota visibl
 - **Lines** — Show one, two, or three bars.
 - **What each line shows** — Pick the account signed in on this Mac for GPT (Codex), Claude, or Gemini, or any saved account. Then pick its 5-hour limit, its weekly limit, or **Lowest**, whichever of its limits has less left.
 - **Line labels** — Lines from different providers get a small logo, and different accounts of one provider are numbered. Turn the labels off to show bars only.
-- **Percentage** — Hide it, show it beside each bar, or show it inside the bar. With three lines it is always shown beside the bars, because they are too thin to hold digits.
+- **Percentage** — Hide it, show it beside each bar, or show it inside the bar.
 - **Bar color** — Standard follows the menu bar's own color. Rainbow is a moving spectrum; it flows on the display you are working on and stands still on other displays, in Low Power Mode, and with Reduce Motion on. In both colors a bar turns orange under 20% and red under 5%.
 
 A line with no value, such as a signed-out provider or an account that failed to load, shows an empty bar instead of 0%. A bar is dimmed once its reset time has passed, until the next refresh brings a new value. Hover over the menu bar item to read each line in full.

@@ -2,6 +2,10 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.9.1 - 2026-12-01
+
+- With three lines, the percentage can now be shown inside the bars. The bars grow slightly taller to hold the digits; with the percentage beside the bars or hidden, they look the same as before.
+
 ## 1.9.0 - 2026-11-30
 
 - Show remaining quota in the macOS menu bar. Turn on **Settings → Menu Bar Usage** to add one to three bars beside the menu bar symbol. Each bar follows the account signed in on this Mac for GPT, Claude, or Gemini, or any saved account, and shows its 5-hour limit, its weekly limit, or whichever has less left.

@@ -344,21 +344,11 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var menuBarUsageNotes: some View {
-        let usage = viewModel.menuBarUsage
-        let digitsMoved = usage.percent == .inside
-            && MenuBarUsageRenderer.effectivePlacement(usage.percent, lineCount: usage.lineCount) != .inside
-        if usage.isEnabled, digitsMoved || viewModel.autoRefreshInterval == .off {
-            VStack(alignment: .leading, spacing: 4) {
-                if digitsMoved {
-                    Text("Three bars are too thin to hold digits, so the percentage is shown beside them.")
-                }
-                if viewModel.autoRefreshInterval == .off {
-                    Text("Auto Refresh is off, so the menu bar changes only when you refresh.")
-                }
-            }
-            .font(.system(size: 10.5, weight: .medium))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 2)
+        if viewModel.menuBarUsage.isEnabled, viewModel.autoRefreshInterval == .off {
+            Text("Auto Refresh is off, so the menu bar changes only when you refresh.")
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 2)
         }
     }
 
