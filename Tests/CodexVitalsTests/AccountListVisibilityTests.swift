@@ -355,7 +355,7 @@ final class AccountListVisibilityTests: XCTestCase {
             profileKey: nil,
             email: "claude@example.com",
             workspace: "Claude",
-            plan: "Max 5x",
+            plan: "Ultra",
             sessionFree: 80,
             weeklyFree: 80,
             sessionResetSeconds: 0,
@@ -365,7 +365,7 @@ final class AccountListVisibilityTests: XCTestCase {
             provider: .claude
         )
 
-        XCTAssertEqual(account.displayPlanName, "Max 5x")
+        XCTAssertEqual(account.displayPlanName, "Ultra")
 
         account = Account(
             id: "claude-native:2",

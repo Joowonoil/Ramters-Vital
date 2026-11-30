@@ -9,15 +9,18 @@ final class ClaudeNativeServiceTests: XCTestCase {
                 "organizationType": "claude_max",
                 "organizationRateLimitTier": "default_claude_max_5x",
             ]),
-            "Max 5x"
+            "Max"
         )
         XCTAssertEqual(
             ClaudePlanFormatter.displayName(from: [
                 "organizationType": "claude_max",
                 "organizationRateLimitTier": "default_claude_max_20x",
             ]),
-            "Max 20x"
+            "Ultra"
         )
+        // Should the metadata ever catch up with the name.
+        XCTAssertEqual(ClaudePlanFormatter.displayName(from: ["organizationType": "claude_ultra"]), "Ultra")
+        XCTAssertEqual(ClaudePlanFormatter.displayName(from: ["organizationType": "claude_max"]), "Max")
         XCTAssertEqual(
             ClaudePlanFormatter.displayName(from: ["seatTier": "pro"]),
             "Pro"

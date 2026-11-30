@@ -121,7 +121,7 @@ enum SanitizedScreenshotRenderer {
                 email: "claude@example.com",
                 alias: "Claude Main",
                 workspace: "Claude",
-                plan: "Max 5x",
+                plan: "Max",
                 fiveHour: 81,
                 weekly: 73,
                 fiveHourReset: 12_600,
@@ -439,7 +439,7 @@ extension SanitizedScreenshotRenderer {
             if let claude = viewModel.accounts.firstIndex(where: { $0.email == "claude@example.com" }) {
                 viewModel.accounts[claude] = account(
                     id: "claude-native:sample-1", profileKey: nil, email: "claude@example.com",
-                    alias: "Claude Main", workspace: "Claude", plan: "Max 5x",
+                    alias: "Claude Main", workspace: "Claude", plan: "Max",
                     fiveHour: 81, weekly: 73, fiveHourReset: 12_600, weeklyReset: 302_400,
                     provider: .claude, providerProfileID: "claude-sample-1", providerIsActive: true,
                     fable: 60, planDaysRemaining: 5

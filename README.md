@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.1/RamtersVital-1.12.1.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.2/RamtersVital-1.12.2.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -115,7 +115,7 @@ Choose **Usage** in Settings to keep the best account to use now near the top, o
 On macOS, turn on **Settings → Menu Bar Usage** to keep remaining quota visible beside the menu bar symbol. It is off by default.
 
 - **Lines** — Show one, two, or three bars.
-- **What each line shows** — Pick the account signed in on this Mac for GPT (Codex), Claude, or Gemini, or any saved account. Then pick its 5-hour limit, its weekly limit, or **Lowest**, whichever of its limits has less left.
+- **What each line shows** — Pick the account signed in on this Mac for GPT (Codex), Claude, or Gemini, or any saved account. Then pick its 5-hour limit, its weekly limit, or **Lowest**, whichever of its limits has less left. For an account without a 5-hour limit, such as Claude Ultra, its weekly limit is shown instead.
 - **Line labels** — Lines from different providers get a small logo, and different accounts of one provider are numbered. Turn the labels off to show bars only.
 - **Percentage** — Hide it, show it beside each bar, or show it inside the bar.
 - **Bar color** — Standard follows the menu bar's own color. Rainbow is a moving spectrum; it flows on the display you are working on and stands still on other displays, in Low Power Mode, and with Reduce Motion on. In both colors a bar turns orange under 20% and red under 5%.

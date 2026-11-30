@@ -177,8 +177,7 @@ enum MenuBarUsageResolver {
             var resolved = MenuBarUsageLine()
             resolved.provider = account?.accountProvider ?? line.source.provider
             resolved.accountName = account?.displayName
-            resolved.windowTitle = window.map { line.window == .lowest ? "Lowest (\($0.label))" : line.window.title }
-                ?? line.window.title
+            resolved.windowTitle = window.map { title(of: line.window, showing: $0) } ?? line.window.title
             resolved.percent = window?.remainingPercent
             if let window, window.hasKnownResetTime, window.remainingPercent < 100 {
                 // Cached values come back with the timer already run down to zero, which the list shows as "now".
@@ -214,10 +213,20 @@ enum MenuBarUsageResolver {
         }
     }
 
+    /// What a line shows, which is the limit it was set to, except where `quotaWindow` stood in for a missing one.
+    private static func title(of window: MenuBarUsageSettings.Window, showing shown: QuotaWindow) -> String {
+        switch window {
+        case .lowest: return "Lowest (\(shown.label))"
+        case .fiveHour where shown.kind == .weekly: return MenuBarUsageSettings.Window.weekly.title
+        case .fiveHour, .weekly: return window.title
+        }
+    }
+
     static func quotaWindow(_ window: MenuBarUsageSettings.Window, in account: Account) -> QuotaWindow? {
         guard !account.hasError else { return nil }
         switch window {
-        case .fiveHour: return account.fiveHourQuotaWindow
+        // Some accounts have no 5-hour limit, such as Claude Ultra; their weekly limit is the one that counts.
+        case .fiveHour: return account.fiveHourQuotaWindow ?? account.weeklyQuotaWindow
         case .weekly: return account.weeklyQuotaWindow
         case .lowest: return account.usageWindows.min { $0.remainingPercent < $1.remainingPercent }
         }

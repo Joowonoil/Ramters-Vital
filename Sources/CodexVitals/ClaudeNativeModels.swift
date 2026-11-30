@@ -86,10 +86,11 @@ enum ClaudePlanFormatter {
         ].compactMap { $0 }
         let normalized = values.joined(separator: " ").lowercased()
 
+        // On 2026-10-30 Max 5x became Max and Max 20x became Ultra. The account metadata still carries the old
+        // tiers, such as "default_claude_max_20x".
+        if normalized.contains("ultra") { return "Ultra" }
         if normalized.contains("max") {
-            if normalized.contains("20x") { return "Max 20x" }
-            if normalized.contains("5x") { return "Max 5x" }
-            return "Max"
+            return normalized.contains("20x") ? "Ultra" : "Max"
         }
         if normalized.contains("enterprise") { return "Enterprise" }
         if normalized.contains("team") { return "Team" }

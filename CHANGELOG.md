@@ -2,6 +2,11 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.12.2 - 2026-12-01
+
+- Claude plans carry their new names: Max 5x is Max, and Max 20x is Ultra.
+- Menu Bar Usage: a line set to the 5-hour limit shows the weekly limit of an account that has no 5-hour limit, such as Claude Ultra, instead of an empty bar.
+
 ## 1.12.1 - 2026-12-01
 
 - Rows with an extra limit, such as Fable on Claude, are as tight as the others. They were 15 points taller than their content needed, which showed most on the account in use. The plan renewal badge is centered on its row.

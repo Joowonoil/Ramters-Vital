@@ -97,6 +97,29 @@ final class MenuBarUsageTests: XCTestCase {
         XCTAssertEqual(resolve(settings, accounts, active: []).lines[2].percent, 44)
     }
 
+    func testALineSetToFiveHoursShowsTheWeeklyLimitOfAnAccountWithoutOne() {
+        // Claude Ultra has no 5-hour limit.
+        let ultra = account("ultra", provider: .claude, windows: [
+            QuotaWindow(limitSeconds: QuotaWindow.weeklySeconds, remainingPercent: 64, resetAfterSeconds: 86_400),
+        ])
+        var settings = MenuBarUsageSettings()
+        settings.lineCount = 2
+        settings.slots = MenuBarUsageSettings.defaultSlots(for: .claude)
+        let lines = resolve(settings, [ultra], active: ["ultra"]).lines
+
+        XCTAssertEqual(lines.map(\.percent), [64, 64])
+        XCTAssertEqual(lines.map(\.windowTitle), ["Weekly", "Weekly"])
+        XCTAssertEqual(lines.first?.summary, "ultra@example.com (Claude) · Weekly — 64% left")
+
+        // An account that has one still shows it, and one with neither shows no value.
+        let max = account("max", provider: .claude)
+        XCTAssertEqual(resolve(settings, [max], active: ["max"]).lines.first?.windowTitle, "5h")
+        let monthly = account("monthly", provider: .claude, windows: [
+            QuotaWindow(limitSeconds: 30 * 86_400, remainingPercent: 50, resetAfterSeconds: 86_400),
+        ])
+        XCTAssertNil(resolve(settings, [monthly], active: ["monthly"]).lines.first?.percent)
+    }
+
     func testValuePastItsResetIsStaleAndTheNextResetIsReported() {
         var settings = MenuBarUsageSettings()
         let accounts = [account("mine", provider: .codex, fiveHour: 30, weekly: 80, fiveHourReset: 600, weeklyReset: 9_000)]
