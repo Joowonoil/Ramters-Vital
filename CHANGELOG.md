@@ -2,6 +2,11 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.9.2 - 2026-12-01
+
+- The request to star the project on GitHub now appears once, after the app has been in use for a few days, instead of the first time the panel opens. An answer given for the old repository does not count, so existing users are asked once more.
+- Added a Sponsor on GitHub link in Settings → Support, and a sponsor button on the repository.
+
 ## 1.9.1 - 2026-12-01
 
 - With three lines, the percentage can now be shown inside the bars. The bars grow slightly taller to hold the digits; with the percentage beside the bars or hidden, they look the same as before.

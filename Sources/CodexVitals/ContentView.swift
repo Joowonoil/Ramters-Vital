@@ -184,7 +184,7 @@ private struct GitHubStarPromptView: View {
                     Text("Enjoying \(AppInfo.name)?")
                         .font(.system(size: 16, weight: .semibold))
 
-                    Text("A GitHub star helps more people discover this open-source project.")
+                    Text("It's free and open source. A GitHub star takes a second and helps the developer a lot.")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

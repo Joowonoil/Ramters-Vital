@@ -507,6 +507,16 @@ struct SettingsView: View {
             settingsDivider
 
             Button {
+                open(AppInfo.sponsorURL)
+            } label: {
+                externalRow("Sponsor on GitHub", systemImage: "heart") { externalArrow }
+            }
+            .buttonStyle(.plain)
+            .help("Support the developer of \(AppInfo.name) through GitHub Sponsors")
+
+            settingsDivider
+
+            Button {
                 open(AppInfo.feedbackURL)
             } label: {
                 externalRow("Feedback", systemImage: "envelope.fill") { externalArrow }

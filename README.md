@@ -17,9 +17,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.9.1/RamtersVital-1.9.1.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.9.2/RamtersVital-1.9.2.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
+</p>
+
+<p align="center">
+  If Ramter's Vital saves you time, a ⭐ on GitHub helps the developer a lot. You can also <a href="https://github.com/sponsors/Joowonoil">sponsor its development</a>.
 </p>
 
 <p align="center">
