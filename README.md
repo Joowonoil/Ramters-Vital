@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.9.2/RamtersVital-1.9.2.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.10.0/RamtersVital-1.10.0.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -39,9 +39,11 @@
 **Ramter's Vital** helps you monitor OpenAI Codex usage, reset windows, account state, and workspaces from the macOS menu bar or Windows system tray. On macOS it also manages Claude Code accounts and provides experimental Gemini support through an installed Antigravity CLI (`agy`). Each provider remains independently signed in and switches independently. Windows also supports optional Claude Code profile tracking and quota reads for the signed-in agy account. Google account switching is handled in agy, not in Vital.
 
 - View best-effort Codex quota and usage across all your accounts
-- On macOS, use **Settings → Usage Tracking** to turn Codex, Claude, and Gemini (experimental) on or off independently. Turning one off hides its rows and skips it during manual and automatic refresh without removing accounts or signing out.
+- On macOS, use **Settings → Usage Tracking** to turn GPT (Codex), Claude, and Gemini (experimental) on or off independently. Turning one off hides its rows and skips it during manual and automatic refresh without removing accounts or signing out.
 - On macOS, choose a menu bar symbol in Settings: Pixel V (default), Open Gauge, Classic Waveform, or one of three hamster designs.
 - On macOS, turn on **Settings → Menu Bar Usage** to see remaining quota as one to three small bars beside the menu bar symbol, without opening the panel.
+- On macOS, click an account row to see its usage pace: how fast each limit is going down and whether it will last until its reset.
+- On macOS, turn on **Settings → Low Usage Alerts** to be notified when an account signed in on this Mac drops below 20% or 5%.
 - Group accounts by workspace/team
 - Add local display aliases so personal accounts are easy to identify
 - Choose Usage or Manual account order and drag rows into place; the first successful drop automatically enables Manual order
@@ -74,7 +76,9 @@
 - **Local-First** — All data stays on your machine; no cloud sync
 - **Secure Token Storage** — Saved Claude and Gemini credentials use the macOS Keychain; sensitive Codex files use owner-only permissions
 - **Menu Bar Usage on macOS** — One to three quota bars beside the menu bar symbol, each bound to an account and a limit, with an optional percentage and a standard or rainbow color
-- **Settings Panel** — Manage Launch at Login, usage refresh, reset notifications, and application updates inside the menu bar popover
+- **Usage Pace on macOS** — Click an account row for a small chart of each limit, its recent rate of use, and whether it will run out before the reset; estimated from readings kept on your Mac
+- **Low Usage Alerts on macOS** — An optional notification when an account signed in on this Mac drops below 20% or 5% after an automatic refresh
+- **Settings Panel** — Manage Launch at Login, usage refresh, reset notifications, low usage alerts, and application updates inside the menu bar popover
 - **Signed Automatic Updates** — Sparkle on macOS and WinSparkle on direct Windows builds verify EdDSA signatures before installation
 - **Network-Friendly Refresh** — Automatic usage refresh defaults to 10 minutes, Claude requests use a 15-minute minimum and honor Anthropic backoff, and metadata is cached
 - **Usage or Manual Ordering** — Keep the usage-based recommendation order or drag rows into a persistent manual order, independently within each provider
@@ -180,6 +184,7 @@ Ramter's Vital is local-first and never syncs tokens or exposes a remote service
 | `~/Library/Application Support/CodexVitals/profiles/<profile>/auth.json` | Profile tokens |
 | `~/Library/Application Support/CodexVitals/profiles/<profile>/meta.json` | Profile metadata |
 | `~/Library/Application Support/CodexVitals/accounts-snapshot.json` | Usage snapshots |
+| `~/Library/Application Support/CodexVitals/usage-history.json` | Usage readings of the last 8 days per account and limit, used only to estimate usage pace; removed with the account |
 | `~/Library/Application Support/CodexVitals/team-name-cache.json` | Team name cache |
 | `~/Library/Application Support/CodexVitals/backups/<timestamp>-remove-account/` | Backups before removal |
 | macOS Keychain: `com.ramterstudio.CodexVitals.Claude` | Saved Claude credentials |
@@ -190,7 +195,7 @@ Ramter's Vital is local-first and never syncs tokens or exposes a remote service
 | `~/.claude.json` and Keychain: `Claude Code-credentials` | Active Claude Code account state; Ramter's Vital changes only the active account metadata and credential during a manual switch |
 | `%APPDATA%\CodexVitals\` | Windows accounts, snapshots, settings, and local backups |
 
-All sensitive files are written with `0600` permissions. Codex profile removal creates a local backup before deleting profile data. Removing an inactive Claude or Gemini profile deletes its saved app credential and metadata; removing the currently active profile only hides it from Ramter's Vital and leaves its CLI signed in. Re-adding the active account restores it to the list. Local metadata and usage snapshots contain email addresses, aliases, and usage information: do not publish those files even though they contain no tokens.
+All sensitive files are written with `0600` permissions. Codex profile removal creates a local backup before deleting profile data. Removing an inactive Claude or Gemini profile deletes its saved app credential and metadata; removing the currently active profile only hides it from Ramter's Vital and leaves its CLI signed in. Re-adding the active account restores it to the list. Local metadata, usage snapshots, and usage history contain email addresses, aliases, and usage information: do not publish those files even though they contain no tokens.
 
 ### Network Calls
 

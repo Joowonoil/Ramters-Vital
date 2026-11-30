@@ -228,6 +228,7 @@ struct AccountListView: View {
 
     @ViewBuilder
     private func accountRow(for acc: Account) -> some View {
+        let showsPace = vm.expandedAccountID == acc.id && !acc.hasError && !acc.usageWindows.isEmpty
         ReorderableAccountRow(account: acc, viewModel: vm) {
             AccountCompactRow(
                 account: acc,
@@ -249,8 +250,13 @@ struct AccountListView: View {
                 switchAccount: { vm.switchAccount(to: acc) },
                 removeAccount: { vm.removeAccount(acc) },
                 setAlias: { vm.setAlias($0, for: acc) },
-                setPlanRenewalDate: { vm.setPlanRenewalDate($0, for: acc) }
+                setPlanRenewalDate: { vm.setPlanRenewalDate($0, for: acc) },
+                isPaceShown: showsPace,
+                togglePace: { vm.toggleUsagePace(for: acc) }
             )
+        }
+        if showsPace {
+            AccountPaceDetail(account: acc, vm: vm)
         }
     }
 }
@@ -333,7 +339,7 @@ struct ProviderSectionHeader: View {
     var body: some View {
         HStack(spacing: 7) {
             ProviderIconView(provider: provider, usesProviderColor: true)
-            Text("\(provider == .codex ? "GPT" : provider.displayName.uppercased()) (\(count))")
+            Text("\(provider.groupName.uppercased()) (\(count))")
                 .font(Theme.sectionTitleFont)
                 .foregroundColor(Theme.providerText(for: provider))
             Spacer()
@@ -631,8 +637,11 @@ struct AccountCompactRow: View {
     let removeAccount: () -> Void
     let setAlias: (String?) -> Void
     let setPlanRenewalDate: (Date?) -> Void
+    var isPaceShown = false
+    var togglePace: () -> Void = {}
     @State private var hovered = false
     @State private var isShowingRemovalConfirmation = false
+    private var canShowPace: Bool { !account.hasError && !account.usageWindows.isEmpty }
 
     private var exhausted: Bool { account.isWeeklyExhausted }
     private var rowHeight: CGFloat {
@@ -717,10 +726,27 @@ struct AccountCompactRow: View {
                     .padding(.leading, 6)
             }
         }
+        .overlay(alignment: .bottom) {
+            // Clicking the row unfolds its usage pace. The chevron sits in the row's bottom margin,
+            // so it takes no room from the columns.
+            Image(systemName: isPaceShown ? "chevron.compact.up" : "chevron.compact.down")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.secondary)
+                .opacity(canShowPace && (hovered || isPaceShown) ? 0.85 : 0)
+                .padding(.bottom, 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .contentShape(Rectangle())
+        .onTapGesture { if canShowPace { togglePace() } }
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
+        .help(canShowPace ? (isPaceShown ? "Click to hide the usage pace" : "Click to see the usage pace") : "")
         .contextMenu {
+            if canShowPace {
+                Button(isPaceShown ? "Hide Usage Pace" : "Show Usage Pace", action: togglePace)
+                Divider()
+            }
             if allowsAlias {
                 Button(account.hasDisplayAlias ? "Edit Alias..." : "Set Alias...") {
                     AccountAliasPrompt.edit(account: account, save: setAlias)
@@ -933,6 +959,7 @@ struct AccountCompactRow: View {
             }
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            .padding(.trailing, layout.planCycleWidth + layout.spacing)
             .frame(width: width, height: 18)
             .help(detail.tooltip)
             .accessibilityLabel("\(detail.label): \(detail.tooltip)")
@@ -954,16 +981,19 @@ struct AccountCompactRow: View {
         width: CGFloat
     ) -> some View {
         let dimmed = window.isExhausted
-        let meterWidth = width - layout.weeklyResetWidth - 2
+        // The percentage and the reset time sit in the weekly limit's columns of the line above,
+        // so the row stops short of the plan badge column.
+        let meterWidth = layout.quotaAreaWidth - layout.weeklyResetWidth - 2
         return HStack(spacing: 2) {
             SupplementaryQuotaMeter(
                 label: label,
                 provider: account.accountProvider,
                 pct: window.remainingPercent,
                 dimmed: dimmed,
-                width: meterWidth,
+                width: meterWidth - QuotaMeter.horizontalPadding,
                 explanation: explanation
             )
+            .padding(.trailing, QuotaMeter.horizontalPadding)
             ResetTimeBadge(
                 text: window.hasKnownResetTime ? ResetFormatter.compact(seconds: window.resetAfterSeconds) : "--",
                 color: .secondary,
@@ -971,6 +1001,7 @@ struct AccountCompactRow: View {
                 help: window.hasKnownResetTime ? ResetFormatter.fullTooltip(seconds: window.resetAfterSeconds) : "Reset time unavailable"
             )
         }
+        .padding(.trailing, layout.planCycleWidth + layout.spacing)
         .frame(width: width, alignment: .trailing)
         .opacity(dimmed ? 0.76 : 1)
     }
@@ -1077,7 +1108,7 @@ struct AccountCompactRow: View {
         Image(systemName: "clock.arrow.circlepath")
             .font(.system(size: 10, weight: .medium))
             .foregroundStyle(.secondary)
-            .help("Showing the last successful \(account.accountProvider.displayName) usage while refresh is paused")
+            .help("Showing the last successful \(account.accountProvider.groupName) usage while refresh is paused")
     }
 }
 
@@ -1113,12 +1144,18 @@ struct PlanCycleBadge: View {
     let help: String
 
     var body: some View {
-        Text(text.lowercased())
-            .font(.system(size: 9.5, weight: .semibold))
-            .monospacedDigit()
+        // Days until the plan renews; the arrows tell it apart from the reset times beside it.
+        // A long count such as "365d" keeps the whole width to itself.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 2) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.system(size: 7, weight: .bold))
+                days.fixedSize()
+            }
+            days.minimumScaleFactor(0.75)
+        }
+            .padding(.horizontal, 2)
             .foregroundStyle(foregroundColor)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
             .frame(width: width, height: 18, alignment: .center)
             .background {
                 RoundedRectangle(cornerRadius: 5)
@@ -1129,6 +1166,13 @@ struct PlanCycleBadge: View {
                     .stroke(borderColor, lineWidth: 0.5)
             }
             .help(help)
+    }
+
+    private var days: some View {
+        Text(text.lowercased())
+            .font(.system(size: 9.5, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
     }
 
     private var foregroundColor: Color {
@@ -1415,10 +1459,13 @@ struct QuotaMeter: View {
                 .minimumScaleFactor(0.75)
                 .frame(width: 29, alignment: .trailing)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, Self.horizontalPadding)
         .frame(width: width, height: 18, alignment: .leading)
         .opacity(dimmed ? 0.76 : 1)
     }
+
+    /// The gap between the percentage and the reset time beside it; rows below a meter keep the same one.
+    static let horizontalPadding: CGFloat = 4
 }
 
 struct SupplementaryQuotaMeter: View {

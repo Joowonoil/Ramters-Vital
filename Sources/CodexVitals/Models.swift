@@ -6,6 +6,7 @@ enum AccountProvider: String, Codable, CaseIterable, Sendable {
     case claude
     case gemini
 
+    /// The product the accounts are used in, as in "Use in Codex".
     var displayName: String {
         switch self {
         case .codex: return "Codex"
@@ -13,6 +14,9 @@ enum AccountProvider: String, Codable, CaseIterable, Sendable {
         case .gemini: return "Gemini"
         }
     }
+
+    /// The label of the provider's group of accounts. Codex accounts are GPT accounts everywhere in the list.
+    var groupName: String { self == .codex ? "GPT" : displayName }
 }
 
 // MARK: - Quota Window
@@ -211,7 +215,7 @@ struct Account: Identifiable, Equatable, Codable, Sendable {
     }
 
     var searchText: String {
-        [displayAlias, email, displayWorkspaceName, workspace, plan, accountProvider.displayName]
+        [displayAlias, email, displayWorkspaceName, workspace, plan, accountProvider.displayName, accountProvider.groupName]
             .compactMap { $0 }
             .joined(separator: " ")
     }
@@ -858,6 +862,30 @@ struct ResetFormatter {
         f.dateFormat = "EEEE, MMMM d 'at' HH:mm"
         return f
     }()
+}
+
+/// The header's "Updated 3 min ago".
+enum RefreshAgeFormatter {
+    /// Numbers count as old once two automatic refreshes in a row have been missed, and never sooner than this.
+    static let minimumOldAge: TimeInterval = 30 * 60
+
+    static func text(lastUpdated: Date?, isLoading: Bool, now: Date) -> String? {
+        if isLoading { return "Updating…" }
+        guard let lastUpdated else { return nil }
+        let age = max(0, now.timeIntervalSince(lastUpdated))
+        switch age {
+        case ..<60: return "Updated just now"
+        case ..<3_600: return "Updated \(Int(age / 60)) min ago"
+        case ..<86_400: return "Updated \(Int(age / 3_600)) hr ago"
+        default: return "Updated \(Int(age / 86_400))d ago"
+        }
+    }
+
+    /// With Auto Refresh off (`refreshInterval` nil) the age is simply shown; nothing was missed.
+    static func isOld(lastUpdated: Date?, isLoading: Bool, now: Date, refreshInterval: TimeInterval?) -> Bool {
+        guard !isLoading, let lastUpdated, let refreshInterval else { return false }
+        return now.timeIntervalSince(lastUpdated) > max(minimumOldAge, refreshInterval * 2)
+    }
 }
 
 struct PlanCycleFormatter {

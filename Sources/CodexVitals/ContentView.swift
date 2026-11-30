@@ -38,6 +38,13 @@ struct ContentView: View {
                     } else if !viewModel.hasAnyAccount {
                         emptyState
                     } else {
+                        if viewModel.showsMenuBarUsageHint {
+                            MenuBarUsageHint(
+                                symbol: viewModel.menuBarSymbol,
+                                turnOn: { viewModel.setMenuBarUsageEnabled(true) },
+                                dismiss: { viewModel.dismissMenuBarUsageHint() }
+                            )
+                        }
                         ScrollView(.vertical) {
                             AccountListView(vm: viewModel)
                                 .frame(maxWidth: .infinity)
@@ -50,7 +57,10 @@ struct ContentView: View {
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 7)
-                        .frame(maxHeight: Self.listMaxHeight())
+                        .frame(
+                            maxHeight: Self.listMaxHeight()
+                                - (viewModel.showsMenuBarUsageHint ? MenuBarUsageHint.height : 0)
+                        )
                     }
                 }
 
@@ -130,7 +140,7 @@ struct ContentView: View {
                 Text("No accounts found")
                     .font(.system(size: 14)).foregroundColor(.secondary)
                 Menu {
-                    Button("Add Codex Account", systemImage: "command") {
+                    Button("Add GPT Account", systemImage: "command") {
                         viewModel.addCodexAccount()
                     }
                     Button("Add Gemini Account", systemImage: "sparkle") {
@@ -246,6 +256,10 @@ struct HeaderView: View {
             } else {
                 appBrandLockup
                 Spacer(minLength: 0)
+                RefreshAgeLabel(
+                    lastUpdated: vm.lastUpdated, isLoading: vm.isLoading,
+                    refreshInterval: vm.autoRefreshInterval.seconds
+                )
             }
 
             if !isShowingSettings {
@@ -451,7 +465,7 @@ private struct HeaderAccountMenu: View {
 
     var body: some View {
         Menu {
-            Button("Add Codex Account", systemImage: "command") {
+            Button("Add GPT Account", systemImage: "command") {
                 vm.addCodexAccount()
             }
             Button("Add Gemini Account", systemImage: "sparkle") {
@@ -700,6 +714,92 @@ final class ShortcutTextField: NSTextField {
             return
         }
         super.keyDown(with: event)
+    }
+}
+
+/// "Updated 3 min ago" beside the toolbar, so the age of the numbers is never a guess.
+struct RefreshAgeLabel: View {
+    let lastUpdated: Date?
+    let isLoading: Bool
+    let refreshInterval: TimeInterval?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { timeline in
+            if let text = RefreshAgeFormatter.text(lastUpdated: lastUpdated, isLoading: isLoading, now: timeline.date) {
+                let isOld = RefreshAgeFormatter.isOld(
+                    lastUpdated: lastUpdated, isLoading: isLoading, now: timeline.date, refreshInterval: refreshInterval
+                )
+                Text(text)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(isOld ? Theme.warningText : Color.secondary)
+                    .lineLimit(1)
+                    .padding(.trailing, 4)
+                    .help(lastUpdated.map { "Usage last fetched \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "")
+            }
+        }
+    }
+}
+
+/// Points at the menu bar bars once, with a picture of what they look like.
+struct MenuBarUsageHint: View {
+    let symbol: MenuBarSymbol
+    let turnOn: () -> Void
+    let dismiss: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Row plus the gap above it.
+    static let height: CGFloat = 45
+
+    private var sample: NSImage {
+        MenuBarUsageRenderer.image(
+            symbol: symbol.image,
+            lines: [MenuBarUsageLine(percent: 62), MenuBarUsageLine(percent: 81)],
+            percent: .off, palette: .standard, isDark: colorScheme == .dark
+        )
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: sample)
+                .renderingMode(.template)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 8)
+                .frame(height: 24)
+                .background(Theme.metricSurface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .accessibilityHidden(true)
+
+            Text("See remaining usage right in the menu bar.")
+                .font(.system(size: 11.5, weight: .medium))
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            Button("Turn On", action: turnOn)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .tint(Theme.brandAccent)
+
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20, height: 20)
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss")
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .frame(height: Self.height - 7)
+        .background(Theme.controlSelectedSurface, in: RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous)
+                .stroke(Theme.controlSelectedBorder, lineWidth: 0.6)
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 7)
     }
 }
 

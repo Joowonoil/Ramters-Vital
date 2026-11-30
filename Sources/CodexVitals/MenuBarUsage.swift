@@ -137,7 +137,7 @@ struct MenuBarUsageLine: Equatable {
 
     var summary: String {
         let name = accountName ?? "No account"
-        let providerName = provider.map { " (\($0.menuBarName))" } ?? ""
+        let providerName = provider.map { " (\($0.groupName))" } ?? ""
         let value: String
         if let percent {
             value = "\(MenuBarUsageLine.percentText(percent))% left" + (isStale ? " before reset" : "")
@@ -153,11 +153,6 @@ struct MenuBarUsageLine: Equatable {
     static func percentText(_ percent: Double) -> String {
         String(format: "%.0f", percent)
     }
-}
-
-extension AccountProvider {
-    /// The account list calls the Codex group GPT.
-    var menuBarName: String { self == .codex ? "GPT" : displayName }
 }
 
 enum MenuBarUsageResolver {

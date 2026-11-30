@@ -169,6 +169,22 @@ struct SettingsView: View {
                 .disabled(viewModel.isRequestingResetNotificationPermission)
                 .help("Notify after an automatic refresh confirms that usage has reset")
             }
+
+            settingsDivider
+
+            settingsRow {
+                Toggle(isOn: Binding(
+                    get: { viewModel.lowQuotaAlertsEnabled },
+                    set: { viewModel.setLowQuotaAlertsEnabled($0) }
+                )) {
+                    settingsLabel("Low Usage Alerts", systemImage: "exclamationmark.bubble")
+                }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(Theme.brandAccent)
+                .disabled(viewModel.isRequestingResetNotificationPermission)
+                .help("Notify when an account signed in on this Mac drops below 20% or 5%. Needs Auto Refresh.")
+            }
         }
     }
 
@@ -292,12 +308,12 @@ struct SettingsView: View {
             Picker("Account", selection: menuBarUsageBinding(\.slots[index].source)) {
                 Section("Signed in on this Mac") {
                     ForEach(providers, id: \.self) { provider in
-                        Text("Active \(provider.menuBarName) account")
+                        Text("Active \(provider.groupName) account")
                             .tag(MenuBarUsageSettings.Source.active(provider))
                     }
                 }
                 ForEach(groups, id: \.provider) { group in
-                    Section(group.provider.menuBarName) {
+                    Section(group.provider.groupName) {
                         ForEach(group.accounts) { account in
                             Text(account.displayName).tag(MenuBarUsageSettings.Source.account(account.id))
                         }
@@ -372,7 +388,7 @@ struct SettingsView: View {
                     )) {
                         Label {
                             HStack(spacing: 6) {
-                                Text(provider.displayName)
+                                Text(provider.groupName)
                                 if provider == .gemini {
                                     Text("Experimental")
                                         .font(Theme.metadataFont)
@@ -386,7 +402,7 @@ struct SettingsView: View {
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     .tint(Theme.brandAccent)
-                    .help("Track usage for \(provider.displayName) without changing its saved accounts.")
+                    .help("Track usage for \(provider.groupName) without changing its saved accounts.")
                 }
             }
         }

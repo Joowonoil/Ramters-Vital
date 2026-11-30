@@ -2,6 +2,14 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.10.0 - 2026-12-01
+
+- See where a limit is heading. Click an account row on macOS to unfold its usage pace: a small chart of each limit, the recent rate of use, and whether it will run out before it resets. The estimate is worked out from usage readings kept on your Mac (`usage-history.json`, up to 8 days, removed with the account) and appears after a few refreshes.
+- Added optional Low Usage Alerts in Settings. After an automatic refresh, a notification tells you when an account signed in on this Mac drops below 20% or 5%.
+- The header shows when usage was last fetched. A one-time line in the panel points to Menu Bar Usage for anyone who has not set it up.
+- The provider is called GPT wherever accounts are listed: the usage tracking switch, the add account menus, and notifications. Searching for "gpt" finds those accounts.
+- The plan renewal badge has a renewal icon so it is not mistaken for a reset time, and the percentage and reset time of the Fable and Argon rows line up with the weekly limit above them.
+
 ## 1.9.2 - 2026-12-01
 
 - The request to star the project on GitHub now appears once, after the app has been in use for a few days, instead of the first time the panel opens. An answer given for the old repository does not count, so existing users are asked once more.

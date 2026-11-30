@@ -129,7 +129,7 @@ final class UsageResetNotificationTests: XCTestCase {
         XCTAssertEqual(UsageResetNotificationSummary.title(for: events), "3 usage limits reset")
         XCTAssertEqual(
             UsageResetNotificationSummary.body(for: events),
-            "Codex · Lab One: 5h, 1w\nClaude · Research: Fable 5"
+            "GPT · Lab One: 5h, 1w\nClaude · Research: Fable 5"
         )
     }
 

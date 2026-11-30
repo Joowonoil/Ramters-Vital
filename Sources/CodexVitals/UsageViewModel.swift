@@ -20,12 +20,18 @@ final class UsageViewModel: ObservableObject {
     @Published var activeCodexProfileKey: String?
     @Published var isCodexInstalled = false
     @Published var lastRefresh: Date?
+    /// When usage was last actually fetched. `lastRefresh` is the reference point of the reset timers and is
+    /// reset on every launch, so it cannot say how old the numbers are.
+    @Published private(set) var lastUpdated: Date? = UsageViewModel.storedLastUpdated()
     @Published var error: String?
     @Published private(set) var geminiStatusMessage: String?
     @Published private(set) var tracking = UsageTracking()
     @Published private(set) var claudeTrackingError: String?
 
     @Published var searchText = ""
+    /// The account whose usage pace is unfolded below its row.
+    @Published var expandedAccountID: String?
+    @Published private(set) var usageHistory = UsageHistoryStore.load()
     @Published var menuBarSymbol: MenuBarSymbol = .stored() {
         didSet { menuBarSymbol.save() }
     }
@@ -54,6 +60,13 @@ final class UsageViewModel: ObservableObject {
     @Published private(set) var resetNotificationsEnabled = UserDefaults.standard.bool(
         forKey: "usageResetNotificationsEnabled"
     )
+    @Published private(set) var lowQuotaAlertsEnabled = UserDefaults.standard.bool(
+        forKey: "usageLowQuotaAlertsEnabled"
+    )
+    /// Anyone who has already set the bars up, even if they are off now, knows about them.
+    @Published private(set) var menuBarUsageHintDismissed = UserDefaults.standard.bool(
+        forKey: "menuBarUsageHintDismissed"
+    ) || MenuBarUsageSettings.hasStoredValue()
     @Published private(set) var isRequestingResetNotificationPermission = false
     @Published private(set) var resetNotificationStatusMessage: String?
     @Published var waitingForResetCollapsed = false
@@ -373,6 +386,12 @@ final class UsageViewModel: ObservableObject {
         guard !providers.isEmpty else { return }
         let loaded = results.filter { providers.contains($0.accountProvider) }
         let now = Date()
+        if loaded.contains(where: { !$0.hasError && $0.providerStatus != "cached" }) {
+            lastUpdated = now
+            UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.lastUpdatedKey)
+            usageHistory.record(loaded, at: now)
+            UsageHistoryStore.save(usageHistory)
+        }
         accounts = accounts.filter { !providers.contains($0.accountProvider) }
             .map { $0.rebased(to: now, fallbackReference: lastRefresh) }
             + loaded.map { $0.rebased(to: now, fallbackReference: now) }
@@ -388,6 +407,74 @@ final class UsageViewModel: ObservableObject {
                     let current = events.filter { tracking.accepts($0.provider, from: start) }
                     if resetNotificationsEnabled, !current.isEmpty { await resetNotificationService.deliver(events: current) }
                 }
+            }
+        }
+        if notifyOnReset && lowQuotaAlertsEnabled {
+            let low = UsageLowQuotaDetector.detect(
+                previousAccounts: previousAccounts.filter { providers.contains($0.accountProvider) },
+                currentAccounts: loaded, isActive: isActiveAccount
+            )
+            if !low.isEmpty {
+                Task {
+                    let current = low.filter { tracking.accepts($0.provider, from: start) }
+                    if lowQuotaAlertsEnabled, !current.isEmpty { await resetNotificationService.deliver(lowQuota: current) }
+                }
+            }
+        }
+    }
+
+    // MARK: - Usage Pace
+
+    func toggleUsagePace(for account: Account) {
+        expandedAccountID = expandedAccountID == account.id ? nil : account.id
+    }
+
+    /// Where one limit of an account is heading. Reset timers count from `lastRefresh`.
+    func usagePace(for account: Account, window: QuotaWindow, index: Int, now: Date = Date()) -> UsagePace {
+        let resetAt = window.hasKnownResetTime && window.resetAfterSeconds > 0
+            ? (lastRefresh ?? now).addingTimeInterval(window.resetAfterSeconds) : nil
+        return UsagePaceEstimator.estimate(
+            samples: usageHistory.samples(
+                accountID: account.id, windowKey: UsageHistory.windowKey(window, index: index)
+            ),
+            remaining: window.remainingPercent, resetAt: resetAt, limitSeconds: window.limitSeconds, now: now
+        )
+    }
+
+    private func forgetUsageHistory(of account: Account) {
+        usageHistory.remove(accountID: account.id)
+        UsageHistoryStore.save(usageHistory)
+        if expandedAccountID == account.id { expandedAccountID = nil }
+    }
+
+    #if DEBUG
+    func setUsageHistoryForPreview(_ history: UsageHistory) { usageHistory = history }
+    #endif
+
+    private static let lastUpdatedKey = "lastSuccessfulUsageFetch"
+
+    private static func storedLastUpdated() -> Date? {
+        let epoch = UserDefaults.standard.double(forKey: lastUpdatedKey)
+        return epoch > 0 ? Date(timeIntervalSince1970: epoch) : nil
+    }
+
+    func setLowQuotaAlertsEnabled(_ enabled: Bool) {
+        let key = "usageLowQuotaAlertsEnabled"
+        if !enabled {
+            UserDefaults.standard.set(false, forKey: key)
+            lowQuotaAlertsEnabled = false
+            return
+        }
+        guard !isRequestingResetNotificationPermission else { return }
+        isRequestingResetNotificationPermission = true
+        resetNotificationStatusMessage = nil
+        Task {
+            let granted = await resetNotificationService.requestAuthorization()
+            UserDefaults.standard.set(granted, forKey: key)
+            lowQuotaAlertsEnabled = granted
+            isRequestingResetNotificationPermission = false
+            if !granted {
+                resetNotificationStatusMessage = "Notifications are disabled in System Settings"
             }
         }
     }
@@ -415,7 +502,7 @@ final class UsageViewModel: ObservableObject {
     }
 
     func refreshResetNotificationAuthorization() {
-        guard resetNotificationsEnabled else { return }
+        guard resetNotificationsEnabled || lowQuotaAlertsEnabled else { return }
         Task {
             let status = await resetNotificationService.authorizationStatus()
             let isAuthorized = status == .authorized || status == .provisional
@@ -424,6 +511,8 @@ final class UsageViewModel: ObservableObject {
                 return
             }
             UserDefaults.standard.set(false, forKey: resetNotificationsEnabledKey)
+            UserDefaults.standard.set(false, forKey: "usageLowQuotaAlertsEnabled")
+            lowQuotaAlertsEnabled = false
             resetNotificationsEnabled = false
             resetNotificationStatusMessage = "Notifications are disabled in System Settings"
         }
@@ -478,7 +567,18 @@ final class UsageViewModel: ObservableObject {
 
     // MARK: - Menu Bar Usage
 
+    /// One line in the panel that points at the menu bar bars, until it is used or dismissed.
+    var showsMenuBarUsageHint: Bool {
+        !menuBarUsage.isEnabled && !menuBarUsageHintDismissed && hasAnyAccount
+    }
+
+    func dismissMenuBarUsageHint() {
+        menuBarUsageHintDismissed = true
+        UserDefaults.standard.set(true, forKey: "menuBarUsageHintDismissed")
+    }
+
     func setMenuBarUsageEnabled(_ enabled: Bool) {
+        if enabled { dismissMenuBarUsageHint() }
         var settings = menuBarUsage
         if enabled, !MenuBarUsageSettings.hasStoredValue() {
             settings = .suggested(accounts: accounts, isActive: isActiveAccount)
@@ -700,7 +800,7 @@ final class UsageViewModel: ObservableObject {
     func setPlanRenewalDate(_ date: Date?, for account: Account) {
         guard account.isClaudeAccount || account.isGeminiAccount,
               let profileID = account.providerProfileID else {
-            accountActionError = "\(account.accountProvider.displayName) account profile is missing."
+            accountActionError = "\(account.accountProvider.groupName) account profile is missing."
             return
         }
 
@@ -1003,6 +1103,7 @@ final class UsageViewModel: ObservableObject {
                 do {
                     guard let id = account.providerProfileID else { throw GeminiUsageError.profileMissing }
                     try await geminiService.removeAccount(profileID: id)
+                    forgetUsageHistory(of: account)
                     refresh()
                 } catch { accountActionError = error.localizedDescription }
             }
@@ -1017,6 +1118,7 @@ final class UsageViewModel: ObservableObject {
                     }
                     try await claudeService.removeAccount(profileID: profileID)
                     removingAccountID = nil
+                    forgetUsageHistory(of: account)
                     refresh()
                 } catch {
                     removingAccountID = nil
@@ -1032,6 +1134,7 @@ final class UsageViewModel: ObservableObject {
                 await MainActor.run {
                     self.removingAccountID = nil
                     self.codexLoginStatus = CodexLoginStatusStore.load()
+                    self.forgetUsageHistory(of: account)
                     self.refresh()
                 }
             } catch {

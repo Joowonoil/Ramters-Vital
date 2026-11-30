@@ -5,6 +5,11 @@ protocol UsageResetNotifying: AnyObject {
     func requestAuthorization() async -> Bool
     func authorizationStatus() async -> UNAuthorizationStatus
     func deliver(events: [UsageResetEvent]) async
+    func deliver(lowQuota events: [UsageLowQuotaEvent]) async
+}
+
+extension UsageResetNotifying {
+    func deliver(lowQuota events: [UsageLowQuotaEvent]) async {}
 }
 
 struct UsageResetEvent: Equatable, Sendable {
@@ -72,16 +77,14 @@ enum UsageResetDetector {
         }
     }
 
-    private static func accountKey(_ account: Account) -> String {
+    static func accountKey(_ account: Account) -> String {
         let providerKey = account.providerProfileID ?? account.profileKey ?? account.id
         return "\(account.accountProvider.rawValue):\(providerKey)"
     }
 
-    private static func windows(for account: Account) -> [(key: String, label: String, window: QuotaWindow)] {
+    static func windows(for account: Account) -> [(key: String, label: String, window: QuotaWindow)] {
         var result = account.usageWindows.enumerated().map { index, window in
-            let duration = Int(window.limitSeconds.rounded())
-            let key = window.kind == .custom ? "quota:\(duration):\(index)" : "quota:\(duration)"
-            return (key: key, label: window.label, window: window)
+            (key: UsageHistory.windowKey(window, index: index), label: window.label, window: window)
         }
         if let fable = account.fableQuotaWindow {
             result.append((key: "fable", label: "Fable 5", window: fable))
@@ -98,6 +101,67 @@ enum UsageResetDetector {
             }
         }
         return result
+    }
+}
+
+struct UsageLowQuotaEvent: Equatable, Sendable {
+    let accountKey: String
+    let provider: AccountProvider
+    let accountName: String
+    let windowLabel: String
+    let remainingPercent: Double
+    let threshold: Double
+}
+
+/// Finds limits of the accounts in use that have just dropped below a threshold.
+enum UsageLowQuotaDetector {
+    /// The same levels at which a bar turns orange and red.
+    static let thresholds: [Double] = [20, 5]
+
+    static func detect(
+        previousAccounts: [Account],
+        currentAccounts: [Account],
+        isActive: (Account) -> Bool
+    ) -> [UsageLowQuotaEvent] {
+        var previousByKey: [String: Account] = [:]
+        for account in previousAccounts {
+            previousByKey[UsageResetDetector.accountKey(account)] = account
+        }
+
+        return currentAccounts.flatMap { current -> [UsageLowQuotaEvent] in
+            let key = UsageResetDetector.accountKey(current)
+            guard isActive(current), !current.hasError, current.providerStatus != "cached",
+                  let previous = previousByKey[key], !previous.hasError else {
+                return []
+            }
+            let previousWindows = Dictionary(
+                uniqueKeysWithValues: UsageResetDetector.windows(for: previous).map { ($0.key, $0.window) }
+            )
+            return UsageResetDetector.windows(for: current).compactMap { window in
+                guard let before = previousWindows[window.key]?.remainingPercent else { return nil }
+                let now = window.window.remainingPercent
+                // The lowest level crossed since the last refresh; each level is reported once per window.
+                guard let threshold = thresholds.filter({ before >= $0 && now < $0 }).min() else { return nil }
+                return UsageLowQuotaEvent(
+                    accountKey: key, provider: current.accountProvider, accountName: current.displayName,
+                    windowLabel: window.label, remainingPercent: now, threshold: threshold
+                )
+            }
+        }
+    }
+}
+
+enum UsageLowQuotaNotificationSummary {
+    static func title(for events: [UsageLowQuotaEvent]) -> String {
+        events.contains { $0.remainingPercent <= 0 } ? "Usage limit used up" : "Usage running low"
+    }
+
+    static func body(for events: [UsageLowQuotaEvent]) -> String {
+        events.prefix(4).map { event in
+            let level = event.remainingPercent <= 0
+                ? "used up" : "\(MenuBarUsageLine.percentText(event.remainingPercent))% left"
+            return "\(event.provider.groupName) · \(event.accountName): \(event.windowLabel) \(level)"
+        }.joined(separator: "\n")
     }
 }
 
@@ -123,7 +187,7 @@ enum UsageResetNotificationSummary {
         let visibleKeys = groupOrder.prefix(3)
         var lines = visibleKeys.compactMap { key -> String? in
             guard let group = groups[key] else { return nil }
-            return "\(group.provider.displayName) · \(group.name): \(group.windows.joined(separator: ", "))"
+            return "\(group.provider.groupName) · \(group.name): \(group.windows.joined(separator: ", "))"
         }
         let remainingAccounts = groupOrder.count - visibleKeys.count
         if remainingAccounts > 0 {
@@ -167,6 +231,23 @@ final class UsageResetNotificationService: NSObject, UsageResetNotifying, UNUser
 
         let request = UNNotificationRequest(
             identifier: "usage-reset-\(UUID().uuidString)",
+            content: content,
+            trigger: nil
+        )
+        await withCheckedContinuation { continuation in
+            center.add(request) { _ in continuation.resume() }
+        }
+    }
+
+    func deliver(lowQuota events: [UsageLowQuotaEvent]) async {
+        guard !events.isEmpty else { return }
+        let content = UNMutableNotificationContent()
+        content.title = UsageLowQuotaNotificationSummary.title(for: events)
+        content.body = UsageLowQuotaNotificationSummary.body(for: events)
+        content.sound = .default
+
+        let request = UNNotificationRequest(
+            identifier: "usage-low-\(UUID().uuidString)",
             content: content,
             trigger: nil
         )
