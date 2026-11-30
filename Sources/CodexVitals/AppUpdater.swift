@@ -12,9 +12,9 @@ final class AppUpdater: ObservableObject {
 
     private var cancellables = Set<AnyCancellable>()
 
-    init() {
+    init(startingUpdater: Bool = true) {
         controller = SPUStandardUpdaterController(
-            startingUpdater: true,
+            startingUpdater: startingUpdater,
             updaterDelegate: nil,
             userDriverDelegate: nil
         )

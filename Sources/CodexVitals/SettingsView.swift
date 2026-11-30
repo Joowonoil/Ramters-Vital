@@ -92,6 +92,31 @@ struct SettingsView: View {
 
             settingsDivider
 
+            if PanelStyle.isSelectable {
+                settingsRow {
+                    HStack {
+                        settingsLabel("Panel Style", systemImage: "square.3.layers.3d")
+                        Spacer(minLength: 8)
+                        Picker("Panel Style", selection: $viewModel.panelStyle) {
+                            ForEach(PanelStyle.allCases) { style in
+                                Text(style.displayName).tag(style)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .controlSize(.small)
+                        .frame(width: 104)
+                    }
+                    .help(
+                        viewModel.effectivePanelStyle == viewModel.panelStyle
+                            ? "How the panel is drawn. Every style except Classic is glass."
+                            : "Classic is used while Reduce Transparency is on in System Settings."
+                    )
+                }
+
+                settingsDivider
+            }
+
             settingsRow {
                 Toggle(isOn: Binding(
                     get: { launchAtLogin.isEnabled },
@@ -560,12 +585,7 @@ struct SettingsView: View {
             .buttonStyle(.plain)
             .help("Quit \(AppInfo.name)")
         }
-        .background(Theme.settingsGroupSurface)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.settingsCardCornerRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.settingsCardCornerRadius, style: .continuous)
-                .stroke(Theme.settingsGroupBorder, lineWidth: 1)
-        }
+        .modifier(SettingsGroupChrome())
     }
 
     private var launchStatusMessage: String? {
@@ -592,12 +612,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 content()
             }
-            .background(Theme.settingsGroupSurface)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.settingsCardCornerRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.settingsCardCornerRadius, style: .continuous)
-                    .stroke(Theme.settingsGroupBorder, lineWidth: 1)
-            }
+            .modifier(SettingsGroupChrome())
         }
     }
 

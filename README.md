@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.10.0/RamtersVital-1.10.0.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.11.0/RamtersVital-1.11.0.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -43,6 +43,7 @@
 - On macOS, choose a menu bar symbol in Settings: Pixel V (default), Open Gauge, Classic Waveform, or one of three hamster designs.
 - On macOS, turn on **Settings → Menu Bar Usage** to see remaining quota as one to three small bars beside the menu bar symbol, without opening the panel.
 - On macOS, click an account row to see its usage pace: how fast each limit is going down and whether it will last until its reset.
+- On macOS 26 and later, choose how the panel looks in **Settings → Panel Style**: the opaque Classic look or one of five glass styles.
 - On macOS, turn on **Settings → Low Usage Alerts** to be notified when an account signed in on this Mac drops below 20% or 5%.
 - Group accounts by workspace/team
 - Add local display aliases so personal accounts are easy to identify
@@ -76,6 +77,7 @@
 - **Local-First** — All data stays on your machine; no cloud sync
 - **Secure Token Storage** — Saved Claude and Gemini credentials use the macOS Keychain; sensitive Codex files use owner-only permissions
 - **Menu Bar Usage on macOS** — One to three quota bars beside the menu bar symbol, each bound to an account and a limit, with an optional percentage and a standard or rainbow color
+- **Panel Styles on macOS 26 and later** — Classic, Sheet, Cards, Lens, Smoke, and Crystal: the opaque look or five ways of drawing the panel on glass, switched instantly from Settings
 - **Usage Pace on macOS** — Click an account row for a small chart of each limit, its recent rate of use, and whether it will run out before the reset; estimated from readings kept on your Mac
 - **Low Usage Alerts on macOS** — An optional notification when an account signed in on this Mac drops below 20% or 5% after an automatic refresh
 - **Settings Panel** — Manage Launch at Login, usage refresh, reset notifications, low usage alerts, and application updates inside the menu bar popover
@@ -119,6 +121,23 @@ On macOS, turn on **Settings → Menu Bar Usage** to keep remaining quota visibl
 - **Bar color** — Standard follows the menu bar's own color. Rainbow is a moving spectrum; it flows on the display you are working on and stands still on other displays, in Low Power Mode, and with Reduce Motion on. In both colors a bar turns orange under 20% and red under 5%.
 
 A line with no value, such as a signed-out provider or an account that failed to load, shows an empty bar instead of 0%. A bar is dimmed once its reset time has passed, until the next refresh brings a new value. Hover over the menu bar item to read each line in full.
+
+## Panel Styles
+
+<p align="center">
+  <img src="docs/panel-styles.png" alt="The six panel styles of Ramter's Vital shown over the same colorful desktop: Classic, Sheet and Cards in light mode, Lens, Smoke and Crystal in dark mode" width="900">
+</p>
+
+On macOS 26 and later, **Settings → Panel Style** changes how the panel is drawn. The change applies as soon as you pick it. Classic is the default.
+
+- **Classic** — Opaque surfaces. Looks the same whatever is behind the panel.
+- **Sheet** — One flat sheet of glass. No boxes; type and hairlines carry the structure.
+- **Cards** — Each provider is a raised card on the glass, and the usage pace sits in a recess inside it.
+- **Lens** — The sheet stays flat, and the accounts in use, the group labels, and the controls float on it as lenses of Liquid Glass.
+- **Smoke** — A tinted pane that keeps every number crisp over any background, with a thread of the brand colors under the header.
+- **Crystal** — Clear Liquid Glass in a window of its own, with large corners and no arrow. If that window cannot be shown, the panel opens in the usual popover.
+
+The glass styles show what is behind the panel, so they look different over different windows and wallpapers. Classic is used on macOS 13 to 15, and whenever **Reduce Transparency** is turned on in System Settings.
 
 ## Requirements
 

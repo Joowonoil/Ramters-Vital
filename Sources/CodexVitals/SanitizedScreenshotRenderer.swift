@@ -351,4 +351,75 @@ private struct SanitizedProductScreenshot: View {
             .frame(width: 28, height: 28)
     }
 }
+
+extension SanitizedScreenshotRenderer {
+    /// Sample accounts for the glass preview. Nothing made here can reach a real account.
+    ///
+    /// - `list`: the usual accounts plus two low ones, so the warning colours are on screen, with one row unfolded.
+    /// - `stress`: grouped by workspace, with an account waiting for its reset and one that needs reconnecting.
+    /// - `settings`: the same accounts; the caller opens Settings.
+    /// - `empty`: no accounts at all.
+    static func glassPreviewViewModel(scene: String = "list") -> UsageViewModel {
+        UsageViewModel.isPreviewOnly = true
+        let viewModel = UsageViewModel(resetNotificationService: ScreenshotNotificationService())
+        configure(viewModel)
+        if scene == "empty" {
+            viewModel.accounts = []
+            return viewModel
+        }
+        viewModel.accounts.append(account(
+            id: "side@example.com|sample-4", profileKey: "codex-side", email: "side@example.com",
+            alias: "Side Project", workspace: "Personal", plan: "plus",
+            fiveHour: 12, weekly: 41, fiveHourReset: 5_400, weeklyReset: 259_200, provider: .codex
+        ))
+        viewModel.accounts.append(account(
+            id: "claude-native:sample-3", profileKey: nil, email: "thesis@example.com",
+            alias: "Thesis", workspace: "Research", plan: "Pro",
+            fiveHour: 3, weekly: 18, fiveHourReset: 2_700, weeklyReset: 172_800, provider: .claude,
+            providerProfileID: "claude-sample-3"
+        ))
+        var knownKeys: Set<String> = ["codex-primary", "codex-research", "codex-team", "codex-side"]
+        if scene == "stress" {
+            viewModel.accounts.append(account(
+                id: "spent@example.com|sample-5", profileKey: "codex-spent", email: "spent@example.com",
+                alias: "Spent", workspace: "Lab", plan: "plus",
+                fiveHour: 0, weekly: 55, fiveHourReset: 3_000, weeklyReset: 200_000, provider: .codex
+            ))
+            // Not among the known keys, so the row asks to be reconnected.
+            viewModel.accounts.append(account(
+                id: "lost@example.com|sample-6", profileKey: "codex-lost", email: "lost@example.com",
+                alias: "Signed Out", workspace: "Lab", plan: "plus",
+                fiveHour: 70, weekly: 70, fiveHourReset: 6_000, weeklyReset: 300_000, provider: .codex
+            ))
+            knownKeys.insert("codex-spent")
+            viewModel.groupByWorkspace = true
+        }
+        viewModel.codexLoginStatus = CodexLoginStatus(
+            accountIDs: [], sourceProfileKeys: knownKeys, emailsWithoutAccountID: []
+        )
+        let now = Date()
+        viewModel.lastRefresh = now
+        viewModel.setLastUpdatedForPreview(now.addingTimeInterval(-185))
+        var history = UsageHistory()
+        if let personal = viewModel.accounts.first(where: { $0.email == "alex@example.com" }) {
+            for (index, window) in personal.usageWindows.enumerated() {
+                let resetAt = now.addingTimeInterval(window.resetAfterSeconds)
+                var samples: [UsageSample] = []
+                if window.kind == .fiveHour {
+                    for step in 0...8 {
+                        samples.append(UsageSample(time: now.addingTimeInterval(-Double(40 - step * 5) * 60), remaining: 100 - Double(step) * 2.75, resetAt: resetAt))
+                    }
+                } else {
+                    for step in 0...36 {
+                        samples.append(UsageSample(time: now.addingTimeInterval(-Double(72 - step * 2) * 3600), remaining: 82 - Double(step) * 0.5, resetAt: resetAt))
+                    }
+                }
+                history.replace(samples, accountID: personal.id, windowKey: UsageHistory.windowKey(window, index: index))
+            }
+            viewModel.expandedAccountID = personal.id
+        }
+        viewModel.setUsageHistoryForPreview(history)
+        return viewModel
+    }
+}
 #endif

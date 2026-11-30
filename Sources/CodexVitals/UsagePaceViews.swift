@@ -58,11 +58,7 @@ private struct PaceCard: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.metricSurface, in: RoundedRectangle(cornerRadius: Theme.rowCornerRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.rowCornerRadius, style: .continuous)
-                .stroke(Theme.metricBorder, lineWidth: 0.5)
-        }
+        .modifier(PaceCardChrome())
     }
 
     private var headline: String {

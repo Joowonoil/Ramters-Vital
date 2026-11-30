@@ -1,17 +1,18 @@
 import AppKit
+import Combine
 import Darwin
 import SwiftUI
 
 @MainActor
-class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var menuBarUsageController: MenuBarUsageController?
-    private var popover: NSPopover!
+    private var presenter: PanelPresenter?
+    private var styleObservation: AnyCancellable?
     private let viewModel = UsageViewModel()
     private let authMirrorService = CodexAuthMirrorService()
     private let githubStarPrompt = GitHubStarPromptModel()
     private var appUpdater: AppUpdater!
-    private var eventMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let removedProfileKeys = try? CapturedProfileDedupeService.removeAllDuplicates(),
@@ -21,7 +22,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         authMirrorService.start()
         appUpdater = AppUpdater()
         setupStatusItem()
-        setupPopover()
+        setupPanel()
         viewModel.refresh()
     }
 
@@ -41,9 +42,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.target = self
     }
 
-    // MARK: - Popover
+    // MARK: - Panel
 
-    private func setupPopover() {
+    private func setupPanel() {
+        guard let button = statusItem.button else { return }
         let root = ContentView(
             viewModel: viewModel,
             appUpdater: appUpdater,
@@ -55,17 +57,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             controller.sizingOptions = [.preferredContentSize]
         }
 
-        popover = NSPopover()
-        popover.contentSize = Self.preferredContentSize
-        popover.behavior = .transient
-        popover.animates = false
-        popover.contentViewController = controller
-        popover.delegate = self
-    }
+        let presenter = PanelPresenter(controller: controller, anchorView: button) { Self.preferredContentSize }
+        presenter.setPrefersOwnWindow(viewModel.effectivePanelStyle.needsOwnWindow)
+        presenter.onOpen = { [weak self] in self?.githubStarPrompt.presentIfNeeded() }
+        self.presenter = presenter
 
-    private func syncPopoverSizeToSelectedMode() {
-        popover.contentViewController?.preferredContentSize = Self.preferredContentSize
-        popover.contentSize = Self.preferredContentSize
+        // The Crystal style lives in a window of its own; picking it, or leaving it, moves an open panel across.
+        styleObservation = viewModel.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.presenter?.setPrefersOwnWindow(self.viewModel.effectivePanelStyle.needsOwnWindow)
+            }
     }
 
     private static var preferredContentSize: NSSize {
@@ -73,49 +76,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     @objc private func togglePopover(_ sender: Any?) {
-        guard let button = statusItem.button else { return }
-        if popover.isShown {
-            closePopover(sender)
-        } else {
-            syncPopoverSizeToSelectedMode()
-            NSApp.activate(ignoringOtherApps: true)
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
-            githubStarPrompt.presentIfNeeded()
-            eventMonitor = NSEvent.addGlobalMonitorForEvents(
-                matching: [.leftMouseDown, .rightMouseDown]
-            ) { [weak self] _ in
-                Task { @MainActor in
-                    guard let self else { return }
-                    guard !self.isMouseInStatusButton() else { return }
-                    self.closePopover(nil)
-                }
-            }
-        }
-    }
-
-    func popoverDidClose(_ notification: Notification) {
-        removeEventMonitor()
-    }
-
-    private func closePopover(_ sender: Any?) {
-        popover.performClose(sender)
-        removeEventMonitor()
-    }
-
-    private func isMouseInStatusButton() -> Bool {
-        guard let button = statusItem.button,
-              let window = button.window else {
-            return false
-        }
-
-        let buttonRectInWindow = button.convert(button.bounds, to: nil)
-        let buttonRectInScreen = window.convertToScreen(buttonRectInWindow)
-        return buttonRectInScreen.insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation)
-    }
-
-    private func removeEventMonitor() {
-        if let m = eventMonitor { NSEvent.removeMonitor(m); eventMonitor = nil }
+        presenter?.toggle()
     }
 }
 
@@ -131,6 +92,13 @@ MainActor.assumeIsolated {
             fputs("Failed to render sanitized screenshot: \(error)\n", stderr)
             Darwin.exit(EXIT_FAILURE)
         }
+    }
+    if CommandLine.arguments.contains("--glass-preview") {
+        // Looks only: no status item, no updater, no account services. See GlassPreview.swift.
+        app.setActivationPolicy(.accessory)
+        GlassPreview.shared.start()
+        app.run()
+        Darwin.exit(EXIT_SUCCESS)
     }
     if CommandLine.arguments.contains("--render-menu-bar-usage-preview") {
         app.setActivationPolicy(.prohibited)

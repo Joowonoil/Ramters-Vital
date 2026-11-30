@@ -2,6 +2,12 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.11.0 - 2026-12-01
+
+- Choose how the panel looks. On macOS 26 and later, **Settings → Panel Style** offers six styles: Classic, which is the look so far and stays the default, and Sheet, Cards, Lens, Smoke, and Crystal. The five new ones are glass and let what is behind the panel show through, each in its own way: one flat sheet, raised cards, floating lenses, a tinted pane, or clear glass. The change applies as soon as you pick it.
+- Crystal uses clear Liquid Glass in a window of its own, with large corners and no arrow. If that window cannot be shown, the panel opens in the usual popover.
+- Classic is used on macOS 13 to 15, and whenever Reduce Transparency is turned on in System Settings.
+
 ## 1.10.0 - 2026-12-01
 
 - See where a limit is heading. Click an account row on macOS to unfold its usage pace: a small chart of each limit, the recent rate of use, and whether it will run out before it resets. The estimate is worked out from usage readings kept on your Mac (`usage-history.json`, up to 8 days, removed with the account) and appears after a few refreshes.

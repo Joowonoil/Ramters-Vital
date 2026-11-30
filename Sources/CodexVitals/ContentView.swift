@@ -6,8 +6,19 @@ struct ContentView: View {
     @ObservedObject var viewModel: UsageViewModel
     @ObservedObject var appUpdater: AppUpdater
     @ObservedObject var githubStarPrompt: GitHubStarPromptModel
-    @State private var isShowingSettings = false
+    @State private var isShowingSettings: Bool
     @State private var isShowingLogo = false
+
+    init(
+        viewModel: UsageViewModel, appUpdater: AppUpdater, githubStarPrompt: GitHubStarPromptModel,
+        startInSettings: Bool = false
+    ) {
+        self.viewModel = viewModel
+        self.appUpdater = appUpdater
+        self.githubStarPrompt = githubStarPrompt
+        _isShowingSettings = State(initialValue: startInSettings)
+    }
+
     private var hasOverlay: Bool { isShowingLogo || githubStarPrompt.isPresented }
 
     static let preferredWidth: CGFloat = 652
@@ -27,7 +38,7 @@ struct ContentView: View {
                 HeaderView(vm: viewModel, isShowingSettings: $isShowingSettings) {
                     isShowingLogo = true
                 }
-                thinDivider
+                HeaderRule()
 
                 if isShowingSettings {
                     SettingsView(viewModel: viewModel, appUpdater: appUpdater)
@@ -49,12 +60,7 @@ struct ContentView: View {
                             AccountListView(vm: viewModel)
                                 .frame(maxWidth: .infinity)
                         }
-                        .background(Theme.listSurfaceTint)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous)
-                                .stroke(Theme.listBorder, lineWidth: 0.6)
-                        }
+                        .modifier(ListContainerChrome())
                         .padding(.horizontal, 8)
                         .padding(.vertical, 7)
                         .frame(
@@ -99,11 +105,11 @@ struct ContentView: View {
         }
         .animation(.easeInOut(duration: 0.16), value: githubStarPrompt.isPresented)
         .animation(.easeOut(duration: 0.14), value: isShowingLogo)
-        .onReceive(NotificationCenter.default.publisher(for: NSPopover.didCloseNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .vitalPanelDidClose)) { _ in
             isShowingLogo = false
         }
         .frame(width: Self.preferredWidth)
-        .background(Theme.appBackground)
+        .background { PanelBackground() }
         .background(
             Group {
                 Button("") { isShowingSettings.toggle() }.keyboardShortcut(",", modifiers: .command)
@@ -112,6 +118,7 @@ struct ContentView: View {
                 Button("") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
             }.opacity(0).disabled(hasOverlay)
         )
+        .environment(\.panelStyle, viewModel.effectivePanelStyle)
     }
 
     private var thinDivider: some View { Divider().opacity(0.15) }
@@ -238,6 +245,7 @@ private struct GitHubStarPromptView: View {
 // MARK: - Header
 
 struct HeaderView: View {
+    @Environment(\.panelStyle) private var style
     @ObservedObject var vm: UsageViewModel
     @Binding var isShowingSettings: Bool
     let showLogo: () -> Void
@@ -269,7 +277,7 @@ struct HeaderView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .frame(height: 48)
-        .background(Theme.headerSurface)
+        .background(style == .classic ? Theme.headerSurface : Color.clear)
         .animation(.easeInOut(duration: 0.16), value: shouldShowSearchField)
         .onReceive(vm.$isLoading.dropFirst()) { isLoading in
             handleLoadingChange(isLoading)
@@ -338,14 +346,7 @@ struct HeaderView: View {
             }
         }
         .padding(3)
-        .background(.thinMaterial, in: Capsule())
-        .background(Theme.toolbarSurface, in: Capsule())
-        .clipShape(Capsule())
-        .overlay {
-            Capsule().stroke(Theme.toolbarBorder, lineWidth: 0.7)
-        }
-        .shadow(color: .white.opacity(0.24), radius: 0.7, y: -0.5)
-        .shadow(color: .black.opacity(0.08), radius: 3, y: 1.5)
+        .modifier(ToolbarChrome())
     }
 
     private var settingsTitle: some View {
@@ -747,6 +748,7 @@ struct MenuBarUsageHint: View {
     let turnOn: () -> Void
     let dismiss: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.panelStyle) private var style
 
     /// Row plus the gap above it.
     static let height: CGFloat = 45
@@ -766,7 +768,10 @@ struct MenuBarUsageHint: View {
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 8)
                 .frame(height: 24)
-                .background(Theme.metricSurface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(
+                    style == .classic ? Theme.metricSurface : Color.primary.opacity(0.07),
+                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                )
                 .accessibilityHidden(true)
 
             Text("See remaining usage right in the menu bar.")
@@ -775,10 +780,24 @@ struct MenuBarUsageHint: View {
 
             Spacer(minLength: 8)
 
-            Button("Turn On", action: turnOn)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .tint(Theme.brandAccent)
+            if style == .classic {
+                Button("Turn On", action: turnOn)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .tint(Theme.brandAccent)
+            } else {
+                // On glass the system's prominent button washes out, so the capsule is drawn here.
+                Button(action: turnOn) {
+                    Text("Turn On")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 11)
+                        .frame(height: 22)
+                        .background(Theme.brandAccent, in: Capsule())
+                        .overlay { Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.6) }
+                }
+                .buttonStyle(.plain)
+            }
 
             Button(action: dismiss) {
                 Image(systemName: "xmark")
@@ -793,11 +812,7 @@ struct MenuBarUsageHint: View {
         .padding(.leading, 10)
         .padding(.trailing, 6)
         .frame(height: Self.height - 7)
-        .background(Theme.controlSelectedSurface, in: RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous)
-                .stroke(Theme.controlSelectedBorder, lineWidth: 0.6)
-        }
+        .modifier(HintChrome())
         .padding(.horizontal, 8)
         .padding(.top, 7)
     }

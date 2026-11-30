@@ -68,6 +68,7 @@ private enum PlanRenewalDatePrompt {
 }
 
 struct AccountListView: View {
+    @Environment(\.panelStyle) private var style
     @ObservedObject var vm: UsageViewModel
 
     var body: some View {
@@ -76,12 +77,13 @@ struct AccountListView: View {
 
     @ViewBuilder
     private var listBody: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: style == .cards ? 10 : (style == .classic ? 4 : 6)) {
             ForEach(providerSections, id: \.provider) { section in
                 providerSection(section.provider, accountCount: section.accounts.count)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, style == .cards ? 8 : 4)
+        .padding(.horizontal, style == .cards ? 4 : 0)
     }
 
     private var displayedAccounts: [Account] {
@@ -105,7 +107,7 @@ struct AccountListView: View {
                 flatProviderContent(provider)
             }
         }
-        .background(Theme.providerSectionSurface(for: provider))
+        .modifier(ProviderSectionChrome(provider: provider))
     }
 
     @ViewBuilder
@@ -333,24 +335,78 @@ private struct ReorderableAccountRow<Content: View>: View {
 // MARK: - Section Headers
 
 struct ProviderSectionHeader: View {
+    @Environment(\.panelStyle) private var style
     let provider: AccountProvider
     let count: Int
 
-    var body: some View {
+    private var label: some View {
         HStack(spacing: 7) {
             ProviderIconView(provider: provider, usesProviderColor: true)
             Text("\(provider.groupName.uppercased()) (\(count))")
                 .font(Theme.sectionTitleFont)
                 .foregroundColor(Theme.providerText(for: provider))
-            Spacer()
         }
-        .padding(.horizontal, 12)
-        .frame(height: 29)
-        .background(Theme.providerHeaderSurface(for: provider))
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Theme.providerBorder(for: provider))
-                .frame(height: 0.5)
+    }
+
+    var body: some View {
+        switch style {
+        case .classic:
+            HStack(spacing: 7) {
+                label
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 29)
+            .background(Theme.providerHeaderSurface(for: provider))
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(Theme.providerBorder(for: provider))
+                    .frame(height: 0.5)
+            }
+        case .lens, .crystal:
+            // A chip of tinted glass instead of a band across the panel.
+            HStack {
+                label
+                    .padding(.leading, 8)
+                    .padding(.trailing, 11)
+                    .frame(height: 24)
+                    .lensGlass(
+                        Capsule(), tint: Theme.providerText(for: provider).opacity(0.16),
+                        fallback: Theme.providerHeaderSurface(for: provider)
+                    )
+                Spacer()
+            }
+            .padding(.leading, 8)
+            .frame(height: 36)
+        case .smoke:
+            HStack(spacing: 10) {
+                label
+                Rectangle()
+                    .fill(LinearGradient(
+                        colors: [Theme.providerText(for: provider).opacity(0.55), .clear],
+                        startPoint: .leading, endPoint: .trailing
+                    ))
+                    .frame(height: 1)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+        case .cards:
+            HStack {
+                label
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 31)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 0.5)
+            }
+        case .sheet:
+            HStack {
+                label
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 30)
         }
     }
 }
@@ -617,6 +673,7 @@ private enum CompactRowLayout {
 }
 
 struct AccountCompactRow: View {
+    @Environment(\.panelStyle) private var style
     let account: Account
     let needsRelogin: Bool
     let isRelogging: Bool
@@ -707,23 +764,32 @@ struct AccountCompactRow: View {
         }
         .frame(height: rowHeight)
         .background {
-            RoundedRectangle(cornerRadius: Theme.rowCornerRadius, style: .continuous)
-                .fill(rowBackgroundColor)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 2)
+            Group {
+                if isActiveAccount {
+                    ActiveRowBackground(hovered: hovered)
+                } else {
+                    RoundedRectangle(cornerRadius: Theme.rowCornerRadius, style: .continuous)
+                        .fill(rowBackgroundColor)
+                }
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.rowCornerRadius, style: .continuous)
-                .stroke(rowBorderColor, lineWidth: 0.5)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 2)
+            if style == .classic {
+                RoundedRectangle(cornerRadius: Theme.rowCornerRadius, style: .continuous)
+                    .stroke(rowBorderColor, lineWidth: 0.5)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+            }
         }
         .overlay(alignment: .leading) {
             if isActiveAccount {
+                // In a lens the bar moves inside the rounder corner.
                 Capsule()
                     .fill(Theme.healthyAccent)
-                    .frame(width: 2.5, height: max(14, rowHeight - 12))
-                    .padding(.leading, 6)
+                    .frame(width: 2.5, height: max(14, rowHeight - (style.usesLens ? 18 : 12)))
+                    .padding(.leading, style.usesLens ? 9 : 6)
             }
         }
         .overlay(alignment: .bottom) {

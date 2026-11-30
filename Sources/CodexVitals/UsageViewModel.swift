@@ -38,6 +38,17 @@ final class UsageViewModel: ObservableObject {
     @Published var menuBarUsage: MenuBarUsageSettings = .stored() {
         didSet { if menuBarUsage != oldValue { menuBarUsage.save() } }
     }
+    /// The look chosen in Settings. What is drawn is `effectivePanelStyle`.
+    @Published var panelStyle: PanelStyle = .stored() {
+        didSet { if panelStyle != oldValue { panelStyle.save() } }
+    }
+    var effectivePanelStyle: PanelStyle {
+        PanelStyle.effective(
+            chosen: panelStyle, glassAvailable: PanelStyle.isSelectable,
+            reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        )
+    }
+    private var accessibilityObserver: NSObjectProtocol?
     @Published var groupByWorkspace = false {
         didSet { UserDefaults.standard.set(groupByWorkspace, forKey: "groupByWorkspace") }
     }
@@ -104,6 +115,12 @@ final class UsageViewModel: ObservableObject {
             lastRefresh = snap.lastRefresh
         }
         updateTrackedCodexStatus()
+        // Reduce Transparency changes which style is drawn, so the panel has to hear about it.
+        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.objectWillChange.send() }
+        }
     }
 
     // MARK: - Derived Lists
@@ -309,7 +326,16 @@ final class UsageViewModel: ObservableObject {
         }
     }
 
+    #if DEBUG
+    /// Set by the glass preview: the panel is only being looked at, so nothing may reach real accounts.
+    static var isPreviewOnly = false
+    func setLastUpdatedForPreview(_ date: Date?) { lastUpdated = date }
+    #endif
+
     func refresh(forceMetadataRefresh: Bool = false, notifyOnReset: Bool = false) {
+        #if DEBUG
+        if Self.isPreviewOnly { return }
+        #endif
         pendingDebouncedRefreshTask?.cancel()
         pendingDebouncedRefreshTask = nil
 
