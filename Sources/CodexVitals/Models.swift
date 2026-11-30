@@ -585,6 +585,47 @@ struct Theme {
         }
     }
 
+    // On the system's bare glass the backdrop alone decides how bright the panel is. Measured on macOS 27.2,
+    // the same glass has a relative luminance of 0.72 over a white window and 0.21 over a dark one in light
+    // mode, and 0.27 and 0.05 in dark mode. The usual coloured text sits in the middle (about 0.14 in light
+    // mode, 0.46 in dark mode): fine on a surface of ours, and nearly gone over a window of the opposite
+    // brightness, where its contrast falls to 1.3 and the red of dark mode to 1.0. So on bare glass coloured
+    // text is pushed away from the middle, darker in light mode and paler in dark mode, which roughly
+    // doubles that contrast. Nothing is drawn around or behind the text; the glass is left alone.
+
+    static func statusTextColor(for pct: Double, onBareGlass: Bool) -> Color {
+        guard onBareGlass else { return statusTextColor(for: pct) }
+        switch pct {
+        case 50...:       return healthyText(onBareGlass: true)
+        // Olive rather than brown, so that it is still told apart from the orange below it once both are dark.
+        case 20..<50:     return Color(lightHex: "4F4A00", darkHex: "FFE873")
+        case 5..<20:      return warningText(onBareGlass: true)
+        case 0.001..<5:   return dangerText(onBareGlass: true)
+        default:          return Color(lightHex: "3C4043", darkHex: "D6D6DA")
+        }
+    }
+
+    static func healthyText(onBareGlass: Bool) -> Color {
+        onBareGlass ? Color(lightHex: "0B5229", darkHex: "8CF2A8") : healthyText
+    }
+
+    static func warningText(onBareGlass: Bool) -> Color {
+        onBareGlass ? Color(lightHex: "7A3200", darkHex: "FFC873") : warningText
+    }
+
+    static func dangerText(onBareGlass: Bool) -> Color {
+        onBareGlass ? Color(lightHex: "8A1C16", darkHex: "FFA39C") : dangerText
+    }
+
+    static func providerText(for provider: AccountProvider, onBareGlass: Bool) -> Color {
+        guard onBareGlass else { return providerText(for: provider) }
+        switch provider {
+        case .codex: return Color(lightHex: "40308F", darkHex: "DAD4FF")
+        case .claude: return Color(lightHex: "76301B", darkHex: "FFCDB8")
+        case .gemini: return Color(lightHex: "1F4583", darkHex: "CFE0FF")
+        }
+    }
+
     static func providerText(for provider: AccountProvider) -> Color {
         switch provider {
         case .codex:
@@ -632,12 +673,13 @@ struct Theme {
         return Color(lightHex: "26\(hex)", darkHex: "38\(hex)")
     }
 
-    /// Keep chip labels colorful while darkening or lightening the accent for contrast.
-    static func workspaceTextColor(for ws: String) -> Color {
+    /// Keep chip labels colorful while darkening or lightening the accent for contrast. On glass that follows
+    /// the backdrop they go further from the middle, like the other coloured text there.
+    static func workspaceTextColor(for ws: String, onBareGlass: Bool = false) -> Color {
         let hex = workspaceHex(for: ws)
         return Color(
-            lightHex: scaledHex(hex, by: 0.78),
-            darkHex: lightenedHex(hex, amount: 0.32)
+            lightHex: scaledHex(hex, by: onBareGlass ? 0.58 : 0.78),
+            darkHex: lightenedHex(hex, amount: onBareGlass ? 0.52 : 0.32)
         )
     }
 

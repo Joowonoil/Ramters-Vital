@@ -14,9 +14,12 @@ import SwiftUI
 ///     GLASS_OUT=<dir> GLASS_SHOTS="smoke:dark:list,crystal:light:settings" CodexVitals --glass-preview
 ///     GLASS_OUT=<dir> GLASS_MECHANICS=1 CodexVitals --glass-preview
 ///     GLASS_OUT=<dir> GLASS_SHOTS="" GLASS_BREATH=1 CodexVitals --glass-preview
+///     GLASS_OUT=<dir> GLASS_BACKDROP_ONLY=1 GLASS_SCENE_X=1250 GLASS_SCENE_TOP=0 CodexVitals --glass-preview
 ///
-/// A shot is `style:light|dark:list|rows|stress|settings|empty`. The second form drives the presenter through
-/// opening, growing, changing hosts and closing, and writes what it measured to `mechanics.txt`. The third
+/// A shot is `style:light|dark:scene`, where the scene is one of `list`, `rows`, `stress`, `settings`, `empty`,
+/// `search`, `loading`, `errors`, `overflow`, `star` and `logo`. The second form drives the presenter through
+/// opening, growing, changing hosts and closing, and writes what it measured to `mechanics.txt`; with
+/// `GLASS_LIVE=1` it also comes forward once, to ask where clicks would land and to press Escape. The third
 /// photographs the lamp at the top and the bottom of its breath and measures what the breathing costs.
 /// In ordinary shots every lamp is held at its brightest.
 @MainActor
@@ -52,7 +55,10 @@ final class GlassPreview {
         guard let screen = NSScreen.screens.first else { Darwin.exit(EXIT_FAILURE) }
         let visible = screen.visibleFrame
         let size = NSSize(width: min(900, visible.width - 80), height: min(860, visible.height - 40))
-        scene = NSRect(x: visible.minX + 40, y: visible.maxY - 20 - size.height, width: size.width, height: size.height)
+        // `GLASS_SCENE_X` and `GLASS_SCENE_TOP` move the scene, for instance under a system panel to compare with.
+        let x = env["GLASS_SCENE_X"].flatMap(Double.init).map { CGFloat($0) } ?? visible.minX + 40
+        let top = env["GLASS_SCENE_TOP"].flatMap(Double.init).map { CGFloat($0) } ?? 20
+        scene = NSRect(x: x, y: visible.maxY - top - size.height, width: size.width, height: size.height)
 
         let back = NSWindow(contentRect: scene, styleMask: [.borderless], backing: .buffered, defer: false)
         // Below the Crystal window, which floats, and above everything of the user's.
@@ -76,6 +82,17 @@ final class GlassPreview {
         anchor.orderFrontRegardless()
         self.anchor = anchor
 
+        if env["GLASS_BACKDROP_ONLY"] == "1" {
+            // Just the backdrop, until the lifetime runs out: something else is to be looked at over it.
+            // With `GLASS_BACKDROP_SHOT=1` it is photographed alone instead, as the thing to compare with.
+            if env["GLASS_BACKDROP_SHOT"] == "1" {
+                after(0.8) {
+                    self.capture("backdrop")
+                    self.finish()
+                }
+            }
+            return
+        }
         if env["GLASS_MECHANICS"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.runMechanics() }
             return
@@ -100,17 +117,21 @@ final class GlassPreview {
 
     /// A panel in the given style, hung from the anchor, that nobody can click.
     private func makePanel(style: PanelStyle, dark: Bool, scene: String) -> PanelPresenter {
-        let viewModel = SanitizedScreenshotRenderer.glassPreviewViewModel(scene: scene)
+        let sample = ["star": "rows", "logo": "rows"][scene] ?? scene
+        ContentView.heightLimitForPreview = scene == "overflow" ? 470 : nil
+        let viewModel = SanitizedScreenshotRenderer.glassPreviewViewModel(scene: sample)
         viewModel.panelStyle = style
         self.viewModel = viewModel
         let star = GitHubStarPromptModel(defaults: UserDefaults(suiteName: "GlassPreview")!)
+        if scene == "star" { star.presentForPreview() }
         let root = ContentView(
             viewModel: viewModel, appUpdater: AppUpdater(startingUpdater: false), githubStarPrompt: star,
-            startInSettings: scene == "settings"
+            startInSettings: scene == "settings", startShowingLogo: scene == "logo"
         )
         // Rows must not show their hover state because the mouse happens to rest over the picture.
+        // Light or dark is left to the window, as in the app: a colour scheme forced here would hide a
+        // panel that fails to follow its window when the style changes.
         .allowsHitTesting(false)
-        .environment(\.colorScheme, dark ? .dark : .light)
         let controller = NSHostingController(rootView: root)
         // As the app does it: a generous size first, which the content then corrects.
         controller.preferredContentSize = NSSize(width: ContentView.preferredWidth, height: ContentView.preferredHeight())
@@ -121,7 +142,7 @@ final class GlassPreview {
         }
         presenter.isInert = true
         presenter.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        presenter.setPrefersOwnWindow(viewModel.effectivePanelStyle.needsOwnWindow)
+        presenter.setHousing(viewModel.effectivePanelStyle.housing)
         return presenter
     }
 
@@ -136,6 +157,15 @@ final class GlassPreview {
         let presenter = makePanel(style: shot.style, dark: shot.dark, scene: shot.scene)
         presenter.show()
         self.presenter = presenter
+        if shot.scene == "overflow" {
+            // Partway down, so that tiles leave the scrolling area at both ends.
+            after(0.5) {
+                if let scroll = self.firstScrollView(in: self.controller?.view) {
+                    scroll.contentView.scroll(to: NSPoint(x: 0, y: 86))
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                }
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
             self.capture(shot.name)
             self.run(index + 1)
@@ -156,7 +186,9 @@ final class GlassPreview {
             }
             try? lines.joined(separator: "\n").write(to: outDir.appendingPathComponent("\(name)-diagnose.txt"), atomically: true, encoding: .utf8)
         }
-        let rect = "\(Int(scene.minX)),\(Int(primary.frame.height - scene.maxY)),\(Int(scene.width)),\(Int(scene.height))"
+        // No further than the screen goes: the scene may hang over its right edge.
+        let width = min(scene.width, primary.frame.maxX - scene.minX)
+        let rect = "\(Int(scene.minX)),\(Int(primary.frame.height - scene.maxY)),\(Int(width)),\(Int(scene.height))"
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         process.arguments = ["-x", "-R", rect, outDir.appendingPathComponent("\(name).png").path]
@@ -292,8 +324,19 @@ final class GlassPreview {
         Int(firstScrollView(in: controller?.view)?.contentView.bounds.origin.y ?? -1)
     }
 
-    /// Opens Crystal on the Settings screen, scrolls it, and moves it between the two hosts the way picking a
-    /// style does. The user must still be in Settings, where they were, afterwards.
+    /// Which of our windows a click at this point of the screen would land on.
+    private func clickTarget(x: CGFloat, y: CGFloat, panel: NSWindow) -> String {
+        let number = NSWindow.windowNumber(at: NSPoint(x: x, y: y), belowWindowWithWindowNumber: 0)
+        if number == panel.windowNumber { return "panel" }
+        if number == backdrop?.windowNumber { return "backdrop" }
+        if number == anchor?.windowNumber { return "anchor" }
+        return "another window"
+    }
+
+    /// Opens the panel on the Settings screen, scrolls it, and walks it through every housing the way picking
+    /// styles does: Crystal, Liquid, Tiles, Smoke, Tiles, Liquid, Crystal. The user must still be in Settings, where they
+    /// were, after each step, and the panel must never have closed. Then, once live, asks the window server
+    /// where clicks on and between the tiles would land, and presses Escape.
     private func runMechanics() {
         let presenter = makePanel(style: .crystal, dark: false, scene: "settings")
         self.presenter = presenter
@@ -301,53 +344,85 @@ final class GlassPreview {
         let token = NotificationCenter.default.addObserver(forName: .vitalPanelDidClose, object: nil, queue: .main) { _ in closes += 1 }
         note("anchor bottom \(Int(anchor!.frame.minY)) midX \(Int(anchor!.frame.midX)) preset \(controller!.preferredContentSize)")
 
+        func move(to style: PanelStyle, step: Int, then next: @escaping () -> Void) {
+            let before = presenter.currentWindow
+            viewModel?.panelStyle = style
+            presenter.setHousing(style.housing)
+            after(1.0) {
+                let sameWindow = presenter.currentWindow === before
+                self.note("\(step) -> \(style.rawValue): \(self.describe(presenter)) shown=\(presenter.isShown) closes=\(closes) offset=\(self.scrollOffset()) sameWindow=\(sameWindow) shadow=\(presenter.currentWindow?.hasShadow ?? false)")
+                self.capture("mechanics-\(step)-\(style.rawValue)")
+                next()
+            }
+        }
+
         presenter.show()
         // Straight after opening, before any layout pass has had its say: a window that opened tall would show here.
         note("1a first frame: \(describe(presenter))")
         after(0.8) {
             self.note("1b settled:     \(self.describe(presenter))")
             if let scroll = self.firstScrollView(in: self.controller?.view) {
-                scroll.contentView.scroll(to: NSPoint(x: 0, y: 260))
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: 200))
                 scroll.reflectScrolledClipView(scroll.contentView)
             }
             self.after(0.5) {
-                self.note("2 scrolled settings: offset=\(self.scrollOffset())")
-                self.capture("mechanics-1-crystal-settings")
-                self.viewModel?.panelStyle = .smoke
-                presenter.setPrefersOwnWindow(false)
-                self.after(1.0) {
-                    self.note("3 crystal -> smoke while open: \(self.describe(presenter)) shown=\(presenter.isShown) closes=\(closes) offset=\(self.scrollOffset())")
-                    self.capture("mechanics-2-smoke-settings")
-                    self.viewModel?.panelStyle = .crystal
-                    presenter.setPrefersOwnWindow(true)
-                    self.after(1.0) {
-                        self.note("4 smoke -> crystal while open: \(self.describe(presenter)) shown=\(presenter.isShown) closes=\(closes) offset=\(self.scrollOffset())")
-                        self.capture("mechanics-3-crystal-settings")
-                        presenter.close()
-                        self.after(0.4) {
-                            // Once for real: the app comes forward, the window takes the keyboard, and Escape is a key press.
-                            presenter.isInert = false
-                            presenter.show()
-                            self.after(0.7) {
-                                let window = presenter.currentWindow
-                                self.note("5 live open: \(self.describe(presenter)) key=\(window?.isKeyWindow ?? false) appActive=\(NSApp.isActive) level=\(window?.level.rawValue ?? -1) alertLevel=\(NSWindow.Level.modalPanel.rawValue)")
-                                if let window, let escape = NSEvent.keyEvent(
-                                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                    windowNumber: window.windowNumber, context: nil, characters: "\u{1B}",
-                                    charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
-                                ) {
-                                    NSApp.postEvent(escape, atStart: false)
-                                }
-                                self.after(0.5) {
-                                    self.note("6 escape key press: shown=\(presenter.isShown) closes=\(closes)")
-                                    presenter.close()
+                self.note("2 scrolled settings in crystal: offset=\(self.scrollOffset())")
+                move(to: .liquid, step: 3) {
+                    move(to: .tiles, step: 4) {
+                        move(to: .smoke, step: 5) {
+                            move(to: .tiles, step: 6) {
+                              // And back up the picker, out of the bare window into the sheets of glass.
+                              move(to: .liquid, step: 7) {
+                               move(to: .crystal, step: 8) {
+                                presenter.close()
+                                // The live part brings the app forward and takes the keyboard, so it runs
+                                // only when asked for, with nobody typing elsewhere.
+                                guard self.env["GLASS_LIVE"] == "1" else {
                                     NotificationCenter.default.removeObserver(token)
                                     self.finish()
                                 }
+                                self.after(0.4) { self.runLive(presenter, closes: { closes }, token: token) }
+                               }
+                              }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Once for real: the app comes forward, the window takes the keyboard, clicks have somewhere to land,
+    /// and Escape is a key press.
+    private func runLive(_ presenter: PanelPresenter, closes: @escaping () -> Int, token: NSObjectProtocol) {
+        presenter.isInert = false
+        presenter.show()
+        after(0.8) {
+            guard let window = presenter.currentWindow else {
+                self.note("9 live open: no window")
+                self.finish()
+            }
+            let frame = window.frame
+            self.note("9 live open: \(self.describe(presenter)) key=\(window.isKeyWindow) appActive=\(NSApp.isActive) level=\(window.level.rawValue) alertLevel=\(NSWindow.Level.modalPanel.rawValue)")
+            // The header tile is the top 48 points; the next tile starts one gap below it.
+            let gapY = frame.maxY - 48 - PanelStyle.tileGap / 2
+            self.note("10 a click would land on: header tile, empty glass -> \(self.clickTarget(x: frame.midX, y: frame.maxY - 24, panel: window))"
+                + " | gap between tiles -> \(self.clickTarget(x: frame.midX, y: gapY, panel: window))"
+                + " | tile below, empty glass -> \(self.clickTarget(x: frame.maxX - 60, y: frame.maxY - 48 - PanelStyle.tileGap - 30, panel: window))"
+                + " | side margin -> \(self.clickTarget(x: frame.minX + 3, y: frame.midY, panel: window))"
+                + " | just outside -> \(self.clickTarget(x: frame.minX - 12, y: frame.midY, panel: window))")
+            if let escape = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: "\u{1B}",
+                charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
+            ) {
+                NSApp.postEvent(escape, atStart: false)
+            }
+            self.after(0.5) {
+                self.note("11 escape key press: shown=\(presenter.isShown) closes=\(closes())")
+                presenter.close()
+                NotificationCenter.default.removeObserver(token)
+                self.finish()
             }
         }
     }

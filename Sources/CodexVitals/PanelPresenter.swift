@@ -6,7 +6,7 @@ extension Notification.Name {
     static let vitalPanelDidClose = Notification.Name("VitalPanelDidClose")
 }
 
-/// Puts the panel under the status item: in a popover, or for the Crystal style in a glass window of its own.
+/// Puts the panel under the status item: in a popover, or for the styles that ask for one in a window of our own.
 ///
 /// One view controller is moved between the two, so whatever the user was doing survives a change of style
 /// while the panel is open. The popover is the fallback for everything: if the window cannot be shown, the
@@ -29,7 +29,8 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
 
     /// Where the panel is right now, or nil while it is closed.
     private(set) var host: Host?
-    private(set) var prefersOwnWindow = false
+    /// Where the style in use wants the panel.
+    private(set) var housing: PanelStyle.Housing = .popover
     var isShown: Bool { host != nil }
     /// Called when the user opens the panel, not when it merely moves between hosts.
     var onOpen: (() -> Void)?
@@ -73,11 +74,18 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
         }
     }
 
-    /// Follows the style: moves an open panel to the other host, and remembers the choice for the next opening.
-    func setPrefersOwnWindow(_ value: Bool) {
-        guard value != prefersOwnWindow else { return }
-        prefersOwnWindow = value
-        guard let host, (host == .window) != (value && !windowFailed) else { return }
+    /// Follows the style. An open panel moves between the popover and the window, or has the sheet behind it
+    /// changed where it stands; a closed one remembers the choice for the next opening.
+    func setHousing(_ housing: PanelStyle.Housing) {
+        guard housing != self.housing else { return }
+        self.housing = housing
+        guard let host else { return }
+        let wantsWindow = housing != .popover && !windowFailed
+        if host == .window, wantsWindow {
+            changeSheet()
+            return
+        }
+        guard (host == .window) != wantsWindow else { return }
         stopWatching()
         // Cleared first: the popover reports its closing at once, and this is a move, not a close.
         self.host = nil
@@ -91,7 +99,7 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
 
     private func present() {
         guard anchorView?.window != nil else { return }
-        if prefersOwnWindow, !windowFailed, showWindow() {
+        if housing != .popover, !windowFailed, showWindow() {
             host = .window
         } else if showPopover() {
             host = .popover
@@ -114,7 +122,8 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
         controller.preferredContentSize = size
         popover.contentViewController = controller
         popover.contentSize = size
-        popover.appearance = appearance
+        // Tiles are dark wherever they are shown, including here when their own window could not be.
+        popover.appearance = housing == .window(.none) ? NSAppearance(named: .darkAqua) : appearance
         // A preview must stay up while the person looking at it clicks elsewhere.
         popover.behavior = isInert ? .applicationDefined : .transient
         if !isInert { NSApp.activate(ignoringOtherApps: true) }
@@ -138,16 +147,18 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
 
     private func showWindow() -> Bool {
         #if compiler(>=6.2) && !VITAL_NO_GLASS
-        guard #available(macOS 26.0, *), anchorView?.window != nil else { return false }
-        let panel = (window as? CrystalPanel) ?? CrystalPanel()
+        guard #available(macOS 26.0, *), anchorView?.window != nil, case .window(let sheet) = housing else {
+            return false
+        }
+        let panel = (window as? GlassPanel) ?? GlassPanel()
         window = panel
         panel.onCancel = { [weak self] in self?.close() }
         popover.contentViewController = nil
         // The popover is opened at a generous size and shrinks to fit; a window doing that would visibly jump,
         // so it starts at the size the content asks for.
         controller.preferredContentSize = controller.view.fittingSize
-        panel.embed(controller.view)
-        panel.appearance = appearance
+        panel.embed(controller.view, on: sheet)
+        panel.appearance = Self.appearance(for: sheet, otherwise: appearance)
         panel.ignoresMouseEvents = isInert
         layoutWindow()
         sizeObservation = controller.observe(\.preferredContentSize, options: [.new]) { [weak self] _, _ in
@@ -175,8 +186,24 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
         window?.orderOut(nil)
         #if compiler(>=6.2) && !VITAL_NO_GLASS
         if #available(macOS 26.0, *) {
-            (window as? CrystalPanel)?.release(controller.view)
+            (window as? GlassPanel)?.release(controller.view)
         }
+        #endif
+    }
+
+    /// Tiles are always dark, as Control Center's are: white text on dimmed clear glass, in light mode too.
+    nonisolated static func appearance(for sheet: PanelStyle.WindowSheet, otherwise: NSAppearance?) -> NSAppearance? {
+        sheet == .none ? NSAppearance(named: .darkAqua) : otherwise
+    }
+
+    /// Another sheet behind a panel that stays where it is: the window is neither closed nor moved.
+    private func changeSheet() {
+        #if compiler(>=6.2) && !VITAL_NO_GLASS
+        guard #available(macOS 26.0, *), case .window(let sheet) = housing,
+              let panel = window as? GlassPanel else { return }
+        panel.embed(controller.view, on: sheet)
+        panel.appearance = Self.appearance(for: sheet, otherwise: appearance)
+        layoutWindow()
         #endif
     }
 
@@ -200,7 +227,9 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
         let top = min(anchor.minY - gap, visible.maxY - margin)
         let bottom = max(top - content.height, visible.minY + margin)
         let x = min(max(anchor.midX - width / 2, visible.minX + margin), visible.maxX - margin - width)
-        return NSRect(x: x.rounded(), y: bottom.rounded(), width: width.rounded(), height: max(0, top - bottom).rounded())
+        // The height is rounded first and hung from the top, so that rounding never moves the top edge.
+        let height = max(0, top - bottom).rounded()
+        return NSRect(x: x.rounded(), y: top.rounded() - height, width: width.rounded(), height: height)
     }
 
     // MARK: - Watching for reasons to close
@@ -258,15 +287,15 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
 }
 
 #if compiler(>=6.2) && !VITAL_NO_GLASS
-/// The Crystal style's window: clear Liquid Glass with large corners and no arrow.
+/// The window of our own: large corners, no arrow, and behind the panel a sheet of clear glass, a sheet of
+/// regular glass, or nothing.
 ///
 /// It floats above ordinary windows but below alerts, so the alerts the panel raises are never hidden behind it.
 @available(macOS 26.0, *)
-final class CrystalPanel: NSPanel {
-    static let cornerRadius = PanelStyle.crystalCornerRadius
-
+final class GlassPanel: NSPanel {
     var onCancel: (() -> Void)?
     private let glass = NSGlassEffectView()
+    private let bare = NSView()
 
     init() {
         super.init(
@@ -282,9 +311,7 @@ final class CrystalPanel: NSPanel {
         isMovable = false
         animationBehavior = .none
         collectionBehavior = [.moveToActiveSpace, .transient, .ignoresCycle, .fullScreenAuxiliary]
-        glass.style = .clear
-        glass.cornerRadius = Self.cornerRadius
-        contentView = glass
+        glass.cornerRadius = PanelStyle.windowCornerRadius
     }
 
     // A borderless window refuses the keyboard unless told otherwise, and search needs it.
@@ -296,19 +323,35 @@ final class CrystalPanel: NSPanel {
         onCancel?()
     }
 
+    /// Puts the panel on the given sheet. It may already be in this window, on another one.
+    ///
     /// The glass clips what it holds to its own shape. The view is deliberately not masked as well: a mask
     /// would composite the panel off screen first, and the light the Crystal veil adds to the glass would
     /// then have nothing to be added to.
-    func embed(_ view: NSView) {
-        view.removeFromSuperview()
+    func embed(_ view: NSView, on sheet: PanelStyle.WindowSheet) {
+        release(view)
         view.autoresizingMask = [.width, .height]
-        glass.contentView = view
+        switch sheet {
+        case .clear, .regular:
+            glass.style = sheet == .regular ? .regular : .clear
+            glass.contentView = view
+            contentView = glass
+            hasShadow = true
+        case .none:
+            // The tiles float on their own; the window is only there to hold them.
+            bare.frame = NSRect(origin: .zero, size: frame.size)
+            view.frame = bare.bounds
+            bare.addSubview(view)
+            contentView = bare
+            hasShadow = false
+        }
         invalidateShadow()
     }
 
-    /// Hands the view back for the popover.
+    /// Takes the view out, for another sheet or for the popover.
     func release(_ view: NSView) {
         if glass.contentView === view { glass.contentView = nil }
+        if view.superview != nil { view.removeFromSuperview() }
     }
 }
 #endif

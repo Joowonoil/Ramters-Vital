@@ -6,12 +6,18 @@ struct SettingsView: View {
     @ObservedObject var viewModel: UsageViewModel
     @ObservedObject var appUpdater: AppUpdater
     @StateObject private var launchAtLogin = LaunchAtLoginModel()
-    private let contentWidth: CGFloat = ContentView.preferredWidth - 32
+    @Environment(\.panelStyle) private var style
+
+    /// Tiles keep the margin the header and the list keep; everything else has a wider one.
+    private var contentWidth: CGFloat {
+        ContentView.preferredWidth - (style == .tiles ? CompactRowLayout.listInset * 2 : 32)
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: style == .tiles ? PanelStyle.tileGap : 14) {
                 appIdentity
+                    .modifier(LooseTile(inset: 12, keepsSideMargin: false))
 
                 settingsSection("General") {
                     generalSettings
@@ -40,8 +46,10 @@ struct SettingsView: View {
                 quitCard
             }
             .frame(width: contentWidth)
-            .padding(.vertical, 14)
+            .padding(.vertical, style == .tiles ? 0 : 14)
         }
+        .frame(width: style == .tiles ? contentWidth : nil)
+        .modifier(TileScrollClip())
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear {
             launchAtLogin.refresh()
@@ -390,6 +398,7 @@ struct SettingsView: View {
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 2)
+                .modifier(LooseTile(inset: 10, keepsSideMargin: false, alignment: .leading))
         }
     }
 
@@ -448,9 +457,10 @@ struct SettingsView: View {
                 }
             }
             .font(.system(size: 10.5, weight: .medium))
-            .foregroundColor(Theme.warningText)
+            .foregroundColor(Theme.warningText(onBareGlass: style.isBareGlass))
             .lineLimit(2)
             .padding(.horizontal, 2)
+            .modifier(LooseTile(inset: 10, keepsSideMargin: false, alignment: .leading))
         }
     }
 
@@ -575,7 +585,7 @@ struct SettingsView: View {
                 HStack(spacing: 10) {
                     Label("Quit \(AppInfo.name)", systemImage: "power")
                         .font(Theme.settingsLabelFont)
-                        .foregroundStyle(Theme.dangerText)
+                        .foregroundStyle(Theme.dangerText(onBareGlass: style.isBareGlass))
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 14)
@@ -599,20 +609,38 @@ struct SettingsView: View {
         NSWorkspace.shared.open(url)
     }
 
+    @ViewBuilder
     private func settingsSection<Content: View>(
         _ title: String,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased())
-                .font(Theme.sectionTitleFont)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 2)
+        if style == .tiles {
+            // Nothing lies behind the panel, so the title moves into the tile it names.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title.uppercased())
+                    .font(Theme.sectionTitleFont)
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 14)
+                    .padding(.top, 11)
+                    .padding(.bottom, 2)
 
-            VStack(spacing: 0) {
-                content()
+                VStack(spacing: 0) {
+                    content()
+                }
             }
             .modifier(SettingsGroupChrome())
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title.uppercased())
+                    .font(Theme.sectionTitleFont)
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 2)
+
+                VStack(spacing: 0) {
+                    content()
+                }
+                .modifier(SettingsGroupChrome())
+            }
         }
     }
 

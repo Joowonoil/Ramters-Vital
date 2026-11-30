@@ -8,7 +8,8 @@ final class PanelStyleTests: XCTestCase {
 
     func testNamesAreTheOnesShownInSettings() {
         XCTAssertEqual(
-            PanelStyle.allCases.map(\.displayName), ["Classic", "Sheet", "Cards", "Lens", "Smoke", "Crystal"]
+            PanelStyle.allCases.map(\.displayName),
+            ["Classic", "Sheet", "Cards", "Lens", "Smoke", "Crystal", "Liquid", "Tiles"]
         )
     }
 
@@ -40,9 +41,24 @@ final class PanelStyleTests: XCTestCase {
         }
     }
 
-    func testOnlyCrystalLeavesThePopover() {
-        XCTAssertEqual(PanelStyle.allCases.filter(\.needsOwnWindow), [.crystal])
+    func testThreeStylesLeaveThePopoverEachForItsOwnSheet() {
+        XCTAssertEqual(PanelStyle.allCases.filter { $0.housing == .popover }, [.classic, .sheet, .cards, .lens, .smoke])
+        XCTAssertEqual(PanelStyle.crystal.housing, .window(.clear))
+        XCTAssertEqual(PanelStyle.liquid.housing, .window(.regular))
+        XCTAssertEqual(PanelStyle.tiles.housing, .window(.none))
         XCTAssertEqual(PanelStyle.allCases.filter(\.usesLens), [.lens, .crystal])
+        XCTAssertEqual(PanelStyle.allCases.filter(\.boxesGroups), [.cards, .tiles])
+        // The two that stand on the system's glass with nothing mixed in, where text has to look after itself.
+        XCTAssertEqual(PanelStyle.allCases.filter(\.isBareGlass), [.liquid, .tiles])
+    }
+
+    func testTilesAreDarkWhateverTheSystemIsSetTo() {
+        let light = NSAppearance(named: .aqua)
+        XCTAssertEqual(PanelPresenter.appearance(for: .none, otherwise: light)?.name, .darkAqua)
+        XCTAssertEqual(PanelPresenter.appearance(for: .none, otherwise: nil)?.name, .darkAqua)
+        // The sheets of glass follow the system.
+        XCTAssertEqual(PanelPresenter.appearance(for: .regular, otherwise: light)?.name, .aqua)
+        XCTAssertNil(PanelPresenter.appearance(for: .clear, otherwise: nil))
     }
 
     // MARK: - Room for the lamp
@@ -74,8 +90,9 @@ final class PanelStyleTests: XCTestCase {
 
     func testTheLampStandsOutsideThePaneMidwayToWhatSurroundsIt() {
         for style in glassStyles {
-            // From the row's own edge: the card ends where the row does, the panel one list margin further out.
-            let surround: CGFloat = style == .cards ? 0 : -CompactRowLayout.listInset
+            // From the row's own edge: a card or a tile ends where the row does, the panel one list margin
+            // further out.
+            let surround: CGFloat = style.boxesGroups ? 0 : -CompactRowLayout.listInset
             let pane = CompactRowLayout.paneInset + CompactRowLayout.gutter(for: style)
             let lampStart = CompactRowLayout.lampLeading(for: style)
             let lampEnd = lampStart + ActiveRowLamp.diameter
@@ -161,6 +178,16 @@ final class PanelStyleTests: XCTestCase {
 
         XCTAssertEqual(short.maxY, tall.maxY)
         XCTAssertEqual(tall.height - short.height, 160)
+    }
+
+    func testAHeightWithAFractionNeverMovesTheTopEdge() {
+        // Content sizes come in half points; the window must hang from the same top whatever they round to.
+        let anchor = NSRect(x: 900, y: 996, width: 20, height: 6)
+        for height in [685.5, 686.0, 691.5, 692.4] {
+            let frame = PanelPresenter.windowFrame(anchor: anchor, content: NSSize(width: 652, height: height), visible: visible)
+            XCTAssertEqual(frame.maxY, 989, "\(height)")
+            XCTAssertEqual(frame.height, height.rounded(), "\(height)")
+        }
     }
 
     func testAnAnchorInsideTheVisibleAreaKeepsItsGap() {

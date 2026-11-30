@@ -27,6 +27,7 @@ struct AccountPaceDetail: View {
 }
 
 private struct PaceCard: View {
+    @Environment(\.panelStyle) private var style
     let window: QuotaWindow
     let pace: UsagePace
     let now: Date
@@ -76,8 +77,8 @@ private struct PaceCard: View {
     private var headlineColor: Color {
         switch pace.outlook {
         case .collecting, .idle, .usedUp: return .secondary
-        case .lasts: return Theme.healthyText
-        case .runsOut: return Theme.warningText
+        case .lasts: return Theme.healthyText(onBareGlass: style.isBareGlass)
+        case .runsOut: return Theme.warningText(onBareGlass: style.isBareGlass)
         }
     }
 

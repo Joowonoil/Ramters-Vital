@@ -77,12 +77,21 @@ struct AccountListView: View {
 
     @ViewBuilder
     private var listBody: some View {
-        VStack(spacing: style == .cards ? 10 : (style == .classic ? 4 : 6)) {
+        VStack(spacing: sectionSpacing) {
             ForEach(providerSections, id: \.provider) { section in
                 providerSection(section.provider, accountCount: section.accounts.count)
             }
         }
-        .padding(.vertical, style == .cards ? 8 : 4)
+        .padding(.vertical, style == .cards ? 8 : (style == .tiles ? 0 : 4))
+    }
+
+    private var sectionSpacing: CGFloat {
+        switch style {
+        case .classic: return 4
+        case .cards: return 10
+        case .tiles: return PanelStyle.tileGap
+        case .sheet, .lens, .smoke, .crystal, .liquid: return 6
+        }
     }
 
     private var displayedAccounts: [Account] {
@@ -346,7 +355,7 @@ struct ProviderSectionHeader: View {
             ProviderIconView(provider: provider, usesProviderColor: true)
             Text("\(provider.groupName.uppercased()) (\(count))")
                 .font(Theme.sectionTitleFont)
-                .foregroundColor(Theme.providerText(for: provider))
+                .foregroundColor(Theme.providerText(for: provider, onBareGlass: style.isBareGlass))
         }
     }
 
@@ -392,7 +401,7 @@ struct ProviderSectionHeader: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 30)
-        case .cards:
+        case .cards, .tiles:
             HStack {
                 label
                 Spacer()
@@ -402,7 +411,7 @@ struct ProviderSectionHeader: View {
             .overlay(alignment: .bottom) {
                 Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 0.5)
             }
-        case .sheet:
+        case .sheet, .liquid:
             HStack {
                 label
                 Spacer()
@@ -453,13 +462,14 @@ struct SectionHeader: View {
 }
 
 struct PrioritySeparatorHeader: View {
+    @Environment(\.panelStyle) private var style
     let count: Int
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "clock")
                 .font(.system(size: 10, weight: .medium))
-                .foregroundColor(Theme.warningText)
+                .foregroundColor(Theme.warningText(onBareGlass: style.isBareGlass))
             Text("RESET SOON (\(count))")
                 .font(.system(size: 10, weight: .medium))
                 .foregroundColor(.secondary)
@@ -634,20 +644,20 @@ enum CompactRowLayout {
     static let listInset: CGFloat = 8
 
     /// On glass every row starts this much further in, pane and all. The strip it leaves is where the lamp of
-    /// the account in use stands, outside the pane. A card needs a wider strip, because there the lamp has only
-    /// the card's own edge to stand away from, not the panel's.
+    /// the account in use stands, outside the pane. A card or a tile needs a wider strip, because there the lamp
+    /// has only the box's own edge to stand away from, not the panel's.
     static func gutter(for style: PanelStyle) -> CGFloat {
         switch style {
         case .classic: return 0
-        case .cards: return 11
-        case .sheet, .lens, .smoke, .crystal: return 8
+        case .cards, .tiles: return 11
+        case .sheet, .lens, .smoke, .crystal, .liquid: return 8
         }
     }
 
     /// Where the lamp starts, from the row's own edge: midway between the pane and what surrounds it, which is
-    /// the edge of the card in the Cards style and the edge of the panel everywhere else.
+    /// the edge of the box where a style puts each provider in one, and the edge of the panel everywhere else.
     static func lampLeading(for style: PanelStyle) -> CGFloat {
-        let surround: CGFloat = style == .cards ? 0 : -listInset
+        let surround: CGFloat = style.boxesGroups ? 0 : -listInset
         let pane = paneInset + gutter(for: style)
         return (surround + pane) / 2 - ActiveRowLamp.diameter / 2
     }
@@ -1138,7 +1148,7 @@ struct AccountCompactRow: View {
         dimmed: Bool
     ) -> some View {
         let urgent = window.kind == .weekly && account.isWeeklyResetUrgent && !dimmed
-        let color: Color = urgent ? Theme.warningText : .secondary
+        let color: Color = urgent ? Theme.warningText(onBareGlass: style.isBareGlass) : .secondary
         let text = !window.hasKnownResetTime ? "--" : window.kind == .fiveHour
             ? ResetFormatter.timeOnly(seconds: window.resetAfterSeconds)
             : ResetFormatter.compact(seconds: window.resetAfterSeconds)
@@ -1244,6 +1254,7 @@ struct ResetTimeBadge: View {
 }
 
 struct PlanCycleBadge: View {
+    @Environment(\.panelStyle) private var style
     let text: String
     let daysRemaining: Int
     let width: CGFloat
@@ -1283,8 +1294,8 @@ struct PlanCycleBadge: View {
 
     private var foregroundColor: Color {
         switch daysRemaining {
-        case ...1: return Theme.dangerText
-        case 2...7: return Theme.warningText
+        case ...1: return Theme.dangerText(onBareGlass: style.isBareGlass)
+        case 2...7: return Theme.warningText(onBareGlass: style.isBareGlass)
         default: return .secondary
         }
     }
@@ -1307,6 +1318,7 @@ struct PlanCycleBadge: View {
 }
 
 struct PlanBadge: View {
+    @Environment(\.panelStyle) private var style
     let text: String?
     var compact = false
 
@@ -1314,7 +1326,7 @@ struct PlanBadge: View {
         if let text {
             Text(text)
                 .font(.system(size: compact ? 9.5 : 10, weight: .semibold))
-                .foregroundStyle(Theme.workspaceTextColor(for: text))
+                .foregroundStyle(Theme.workspaceTextColor(for: text, onBareGlass: style.isBareGlass))
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
                 .padding(.horizontal, compact ? 4 : 5)
@@ -1332,20 +1344,22 @@ struct PlanBadge: View {
 }
 
 struct ReloginAccountButton: View {
+    @Environment(\.panelStyle) private var style
     let action: () -> Void
     @State private var hovered = false
+    private var tone: Color { Theme.warningText(onBareGlass: style.isBareGlass) }
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "arrow.clockwise.circle")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.warningText.opacity(hovered ? 1 : 0.88))
+                .foregroundStyle(tone.opacity(hovered ? 1 : 0.88))
                 .frame(width: 20, height: 18)
             .background(hovered ? Theme.controlHoverSurface : .clear)
             .clipShape(RoundedRectangle(cornerRadius: Theme.controlCornerRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: Theme.controlCornerRadius, style: .continuous)
-                    .stroke(Theme.warningText.opacity(hovered ? 0.36 : 0.22), lineWidth: 0.6)
+                    .stroke(tone.opacity(hovered ? 0.36 : 0.22), lineWidth: 0.6)
             }
         }
         .buttonStyle(.plain)
@@ -1487,7 +1501,7 @@ private extension AccountCompactRow {
                         Text("Reconnect")
                             .font(.system(size: 10, weight: .semibold))
                     }
-                    .foregroundColor(Theme.warningText)
+                    .foregroundColor(Theme.warningText(onBareGlass: style.isBareGlass))
                     .padding(.horizontal, 8)
                     .frame(height: 20)
                     .background(Theme.warningSurface)
@@ -1538,6 +1552,7 @@ private extension AccountCompactRow {
 }
 
 struct QuotaMeter: View {
+    @Environment(\.panelStyle) private var style
     let label: String
     let pct: Double
     let fill: Color
@@ -1560,7 +1575,7 @@ struct QuotaMeter: View {
             Text(String(format: "%.0f%%", pct))
                 .font(Theme.metricFont)
                 .monospacedDigit()
-                .foregroundColor(dimmed ? .secondary : Theme.statusTextColor(for: pct))
+                .foregroundColor(dimmed ? .secondary : Theme.statusTextColor(for: pct, onBareGlass: style.isBareGlass))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .frame(width: 29, alignment: .trailing)
@@ -1575,6 +1590,7 @@ struct QuotaMeter: View {
 }
 
 struct SupplementaryQuotaMeter: View {
+    @Environment(\.panelStyle) private var style
     let label: String
     let provider: AccountProvider
     let pct: Double
@@ -1586,7 +1602,7 @@ struct SupplementaryQuotaMeter: View {
         HStack(spacing: 6) {
             Text(label)
                 .font(Theme.metadataFont)
-                .foregroundStyle(Theme.providerText(for: provider))
+                .foregroundStyle(Theme.providerText(for: provider, onBareGlass: style.isBareGlass))
                 .lineLimit(1)
                 .frame(width: label.count > 6 ? 76 : 42, alignment: .leading)
 
@@ -1601,7 +1617,7 @@ struct SupplementaryQuotaMeter: View {
             Text(String(format: "%.0f%%", pct))
                 .font(Theme.metricFont)
                 .monospacedDigit()
-                .foregroundStyle(dimmed ? .secondary : Theme.statusTextColor(for: pct))
+                .foregroundStyle(dimmed ? .secondary : Theme.statusTextColor(for: pct, onBareGlass: style.isBareGlass))
                 .lineLimit(1)
                 .frame(width: 34, alignment: .trailing)
         }
@@ -1645,6 +1661,7 @@ struct MeterTrack: View {
 // MARK: - Workspace Chip
 
 struct WorkspaceChip: View {
+    @Environment(\.panelStyle) private var style
     let ws: String
     let colorKey: String
     var compact: Bool = false
@@ -1658,7 +1675,7 @@ struct WorkspaceChip: View {
     var body: some View {
         Text(ws)
             .font(.system(size: compact ? 10 : 11, weight: .medium))
-            .foregroundColor(Theme.workspaceTextColor(for: colorKey))
+            .foregroundColor(Theme.workspaceTextColor(for: colorKey, onBareGlass: style.isBareGlass))
             .lineLimit(1)
             .truncationMode(.tail)
             .padding(.horizontal, compact ? 4 : 6)

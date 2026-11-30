@@ -358,14 +358,22 @@ extension SanitizedScreenshotRenderer {
     /// - `list`: the usual accounts plus two low ones, so the warning colours are on screen, with one row unfolded.
     /// - `stress`: grouped by workspace, with an account waiting for its reset and one that needs reconnecting.
     /// - `rows`: the same accounts with nothing unfolded and no hint above them.
+    /// - `errors`: `rows` with a failed account and a message at the foot of the panel.
+    /// - `overflow`: `stress` in a panel short enough for the list to scroll. `star` and `logo` are `rows`
+    ///   under the request for a star and the enlarged icon.
+    /// - `search`: a search that found nothing. `loading`: the rows that stand in during the first refresh.
     /// - `settings`: the same accounts; the caller opens Settings.
     /// - `empty`: no accounts at all.
     static func glassPreviewViewModel(scene: String = "list") -> UsageViewModel {
         UsageViewModel.isPreviewOnly = true
         let viewModel = UsageViewModel(resetNotificationService: ScreenshotNotificationService())
         configure(viewModel)
-        if scene == "empty" {
+        if scene == "empty" || scene == "search" || scene == "loading" {
             viewModel.accounts = []
+            // What the list shows instead of accounts: an invitation, a search that found nothing, or
+            // the rows that stand in while the first refresh is on its way.
+            if scene == "search" { viewModel.searchText = "nobody" }
+            if scene == "loading" { viewModel.isLoading = true }
             return viewModel
         }
         viewModel.accounts.append(account(
@@ -380,7 +388,7 @@ extension SanitizedScreenshotRenderer {
             providerProfileID: "claude-sample-3"
         ))
         var knownKeys: Set<String> = ["codex-primary", "codex-research", "codex-team", "codex-side"]
-        if scene == "stress" {
+        if scene == "stress" || scene == "overflow" {
             viewModel.accounts.append(account(
                 id: "spent@example.com|sample-5", profileKey: "codex-spent", email: "spent@example.com",
                 alias: "Spent", workspace: "Lab", plan: "plus",
@@ -420,9 +428,19 @@ extension SanitizedScreenshotRenderer {
             viewModel.expandedAccountID = personal.id
         }
         viewModel.setUsageHistoryForPreview(history)
-        if scene == "rows" {
+        if scene == "rows" || scene == "errors" || scene == "overflow" {
             viewModel.expandedAccountID = nil
             viewModel.dismissMenuBarUsageHint()
+        }
+        if scene == "errors" {
+            // The two lines at the foot of the panel: a count of failed accounts and a message.
+            viewModel.accounts.append(Account(
+                id: "broken@example.com|sample-7", profileKey: "codex-broken", email: "broken@example.com",
+                workspace: "Personal", plan: "plus", sessionFree: 0, weeklyFree: 0,
+                sessionResetSeconds: 0, weeklyResetSeconds: 0, hasError: true,
+                errorMessage: "Sign in again", provider: .codex
+            ))
+            viewModel.accountActionError = "Could not switch accounts. Codex is still running."
         }
         return viewModel
     }

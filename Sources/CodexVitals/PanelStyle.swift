@@ -2,8 +2,8 @@ import SwiftUI
 
 /// How the panel is dressed.
 ///
-/// Everything except Classic is drawn on the glass that macOS 26 and later give a popover once nothing opaque of
-/// ours covers it. Each style is a different idea of what floats and what stays flat.
+/// Everything except Classic is drawn on glass, which macOS 26 and later provide. Each style is a different
+/// idea of what floats and what stays flat.
 enum PanelStyle: String, CaseIterable, Identifiable {
     /// Opaque surfaces; looks the same whatever is behind the panel.
     case classic
@@ -17,10 +17,38 @@ enum PanelStyle: String, CaseIterable, Identifiable {
     case smoke
     /// Clear Liquid Glass in a window of our own instead of the popover.
     case crystal
+    /// One sheet of the system's regular Liquid Glass in a window of our own, kept on its own side of the middle.
+    case liquid
+    /// No sheet at all, as in Control Center: every part of the panel is a tile of clear Liquid Glass, always
+    /// dark, and the desktop shows between them.
+    case tiles
+
+    /// What the panel is shown in.
+    enum Housing: Equatable {
+        /// The popover, which on macOS 26 and later is a sheet of glass itself.
+        case popover
+        /// A window of our own.
+        case window(WindowSheet)
+    }
+
+    /// What lies behind the whole panel in a window of our own.
+    enum WindowSheet: Equatable {
+        /// Clear Liquid Glass: shows the most, blurs the least.
+        case clear
+        /// The system's regular Liquid Glass.
+        case regular
+        /// Nothing. The parts of the panel bring their own glass.
+        case none
+    }
 
     static let userDefaultsKey = "panelStyle"
-    /// The corners of the Crystal style's window.
-    static let crystalCornerRadius: CGFloat = 24
+    /// The corners of a window of our own.
+    static let windowCornerRadius: CGFloat = 24
+    /// The corners of a tile. Measured on Control Center (macOS 27.2): its 62-point tiles are capsules and its
+    /// large ones have corners of about 30 points.
+    static let tileCornerRadius: CGFloat = 30
+    /// The gap between tiles; Control Center's is 12.5 to 13.5 points.
+    static let tileGap: CGFloat = 12
 
     var id: String { rawValue }
 
@@ -29,8 +57,23 @@ enum PanelStyle: String, CaseIterable, Identifiable {
     /// Real glass lenses for the parts that matter.
     var usesLens: Bool { self == .lens || self == .crystal }
 
-    /// Shown in a window of its own rather than in the popover.
-    var needsOwnWindow: Bool { self == .crystal }
+    var housing: Housing {
+        switch self {
+        case .classic, .sheet, .cards, .lens, .smoke: return .popover
+        case .crystal: return .window(.clear)
+        case .liquid: return .window(.regular)
+        case .tiles: return .window(.none)
+        }
+    }
+
+    /// Whether the panel stands on glass that follows the backdrop: the system's regular glass, or tiles of
+    /// clear glass as in Control Center. How bright the panel is then depends on what is behind it, so the
+    /// glass is kept within limits and coloured text is drawn further from the middle than elsewhere.
+    var isBareGlass: Bool { self == .liquid || self == .tiles }
+
+    /// Whether each provider's accounts stand in a box of their own. The lamp of the account in use then
+    /// stands inside that box, since the box's edge is the nearest one.
+    var boxesGroups: Bool { self == .cards || self == .tiles }
 
     /// Whether this Mac can draw anything but Classic. A build made with an SDK older than macOS 26 has no
     /// glass to draw with, so it only ever offers Classic. `VITAL_NO_GLASS` forces that build for checking it.

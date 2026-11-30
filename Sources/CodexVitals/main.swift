@@ -58,16 +58,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let presenter = PanelPresenter(controller: controller, anchorView: button) { Self.preferredContentSize }
-        presenter.setPrefersOwnWindow(viewModel.effectivePanelStyle.needsOwnWindow)
+        presenter.setHousing(viewModel.effectivePanelStyle.housing)
         presenter.onOpen = { [weak self] in self?.githubStarPrompt.presentIfNeeded() }
         self.presenter = presenter
 
-        // The Crystal style lives in a window of its own; picking it, or leaving it, moves an open panel across.
+        // Some styles live in a window of their own; picking one, or leaving it, moves an open panel across.
         styleObservation = viewModel.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self else { return }
-                self.presenter?.setPrefersOwnWindow(self.viewModel.effectivePanelStyle.needsOwnWindow)
+                self.presenter?.setHousing(self.viewModel.effectivePanelStyle.housing)
             }
     }
 

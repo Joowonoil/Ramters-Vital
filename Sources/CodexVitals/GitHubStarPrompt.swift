@@ -35,6 +35,10 @@ final class GitHubStarPromptModel: ObservableObject {
         isPresented = true
     }
 
+    #if DEBUG
+    func presentForPreview() { isPresented = true }
+    #endif
+
     func complete() {
         defaults.set(true, forKey: Self.completedKey)
         isPresented = false

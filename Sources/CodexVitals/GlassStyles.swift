@@ -18,6 +18,23 @@ extension View {
     }
 }
 
+extension View {
+    /// A piece of clear Liquid Glass behind the view: it shows what is behind it nearly unblurred and bends
+    /// it at the rim. A plain fill where the system has none.
+    @ViewBuilder
+    func clearLensGlass(_ shape: some Shape, fallback: Color) -> some View {
+        #if compiler(>=6.2) && !VITAL_NO_GLASS
+        if #available(macOS 26.0, *) {
+            glassEffect(.clear, in: shape)
+        } else {
+            background(fallback, in: shape)
+        }
+        #else
+        background(fallback, in: shape)
+        #endif
+    }
+}
+
 /// What the whole panel stands on: the opaque background, or a veil over the system glass that keeps text in
 /// contrast whatever is behind the panel.
 struct PanelBackground: View {
@@ -37,6 +54,11 @@ struct PanelBackground: View {
             dark ? Color.black.opacity(0.24) : Color.white.opacity(0.26)
         case .crystal:
             CrystalVeil(dark: dark)
+        case .liquid:
+            LiquidLimit(dark: dark)
+        case .tiles:
+            // Each tile brings its own glass.
+            Color.clear
         case .smoke:
             ZStack(alignment: .top) {
                 dark ? Color(red: 0.055, green: 0.065, blue: 0.085).opacity(0.66)
@@ -66,7 +88,7 @@ struct CrystalVeil: View {
 
     var body: some View {
         // Shaped like the window. The glass clips what it holds, but the veil should not depend on that.
-        let shape = RoundedRectangle(cornerRadius: PanelStyle.crystalCornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: PanelStyle.windowCornerRadius, style: .continuous)
         if dark {
             shape.fill(Color(white: 0.14).opacity(0.42))
         } else {
@@ -79,6 +101,30 @@ struct CrystalVeil: View {
     }
 }
 
+/// Keeps the system's glass on its own side of the middle.
+///
+/// The regular glass follows whatever is behind it: over a dark window it turns mid-grey in light mode, and
+/// over a white one in dark mode, and there even black or white text has a contrast of only about 3. So in
+/// light mode the sheet is given a floor, which changes nothing over a bright backdrop, and in dark mode it
+/// is dimmed, which keeps the colours of what is behind it. Nothing is drawn around or behind the text.
+struct LiquidLimit: View {
+    let dark: Bool
+    /// Never darker than this in light mode.
+    static let floor = 0.70
+    /// What is left of the glass's brightness in dark mode.
+    static let dim = 0.60
+
+    var body: some View {
+        // Shaped like the window; see `CrystalVeil`.
+        let shape = RoundedRectangle(cornerRadius: PanelStyle.windowCornerRadius, style: .continuous)
+        if dark {
+            shape.fill(Color(white: Self.dim)).blendMode(.multiply)
+        } else {
+            shape.fill(Color(white: Self.floor)).blendMode(.lighten)
+        }
+    }
+}
+
 /// The line under the header.
 struct HeaderRule: View {
     @Environment(\.panelStyle) private var style
@@ -87,6 +133,8 @@ struct HeaderRule: View {
         switch style {
         case .classic:
             Divider().opacity(0.15)
+        case .tiles:
+            Color.clear.frame(height: PanelStyle.tileGap)
         case .smoke:
             // A thread of the brand colours, brightest in the middle.
             LinearGradient(
@@ -119,7 +167,7 @@ struct ToolbarChrome: ViewModifier {
                 .shadow(color: .black.opacity(0.08), radius: 3, y: 1.5)
         case .lens, .crystal, .cards:
             content.lensGlass(Capsule(), fallback: Theme.toolbarSurface)
-        case .sheet, .smoke:
+        case .sheet, .smoke, .liquid, .tiles:
             content
                 .background(Color.white.opacity(dark ? 0.08 : 0.32), in: Capsule())
                 .overlay { Capsule().strokeBorder(Color.white.opacity(dark ? 0.16 : 0.62), lineWidth: 0.6) }
@@ -233,7 +281,9 @@ struct HintChrome: ViewModifier {
                     in: shape
                 )
                 .overlay { shape.strokeBorder(Theme.brandAccent.opacity(0.32), lineWidth: 0.6) }
-        case .sheet:
+        case .tiles:
+            content.modifier(TileGlass(fallback: Theme.controlSelectedSurface))
+        case .sheet, .liquid:
             content.modifier(GlassPane(radius: 13))
         }
     }
@@ -252,9 +302,9 @@ struct PaceCardChrome: ViewModifier {
                 .overlay { shape.stroke(Theme.metricBorder, lineWidth: 0.5) }
         case .lens, .crystal:
             content.lensGlass(shape, fallback: Theme.metricSurface)
-        case .cards, .smoke:
+        case .cards, .smoke, .tiles:
             content.modifier(GlassWell(radius: Theme.rowCornerRadius))
-        case .sheet:
+        case .sheet, .liquid:
             content.modifier(GlassPane(radius: Theme.rowCornerRadius))
         }
     }
@@ -268,6 +318,8 @@ struct ProviderSectionChrome: ViewModifier {
     func body(content: Content) -> some View {
         if style == .cards {
             content.modifier(GlassCard())
+        } else if style == .tiles {
+            content.modifier(TileGlass(fallback: Theme.settingsGroupSurface))
         } else {
             content.background(Theme.providerSectionSurface(for: provider))
         }
@@ -290,7 +342,9 @@ struct SettingsGroupChrome: ViewModifier {
             content.modifier(GlassCard(radius: Theme.settingsCardCornerRadius))
         case .lens, .crystal:
             content.clipShape(shape).lensGlass(shape, fallback: Theme.settingsGroupSurface)
-        case .sheet, .smoke:
+        case .tiles:
+            content.modifier(TileGlass(fallback: Theme.settingsGroupSurface))
+        case .sheet, .smoke, .liquid:
             content.modifier(GlassPane(radius: Theme.settingsCardCornerRadius))
         }
     }
@@ -313,7 +367,7 @@ struct ActiveRowBackground: View {
             shape.fill(Theme.activeRowSurface.opacity(hovered ? 1 : 0.78))
         case .lens, .crystal:
             Color.clear.lensGlass(shape, fallback: Theme.activeRowSurface)
-        case .sheet, .cards, .smoke:
+        case .sheet, .cards, .smoke, .liquid, .tiles:
             // A raised pane: lit along its top edge, with a soft shadow below.
             shape.fill(Color.white.opacity(dark ? 0.09 : 0.44))
                 .overlay {
@@ -326,6 +380,107 @@ struct ActiveRowBackground: View {
                     )
                 }
                 .shadow(color: .black.opacity(dark ? 0.30 : 0.10), radius: 5, y: 2)
+        }
+    }
+}
+
+// MARK: - Tiles
+
+/// A tile, made the way Control Center makes its own: clear Liquid Glass with capsule ends and white text,
+/// in light mode too.
+///
+/// Control Center itself (macOS 27.2, photographed over a white window, a dark one and a colourful wallpaper)
+/// lets 68% of what is behind it through and adds 10% of grey. Over a wallpaper that is lovely; over a white
+/// window its white text has a contrast of 1.7 and cannot be read. A panel full of small numbers cannot
+/// afford that, so a tile is the same clear glass at about half that brightness: the glass's own grey is
+/// taken out and what is left is dimmed, which keeps the colours of what is behind it and holds a white
+/// window to a brightness of about 0.36. Every kind of text then keeps a contrast of 3 or more over any
+/// backdrop; `dist/usage-preview/system-glass/audit/audit.py` measures it.
+struct TileGlass: ViewModifier {
+    let fallback: Color
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: PanelStyle.tileCornerRadius, style: .continuous)
+        content
+            .background {
+                // These reach the glass only while nothing between here and the window masks its contents.
+                ZStack {
+                    Color(white: 0.835).blendMode(.plusDarker)
+                    Color(white: 0.60).blendMode(.multiply)
+                }
+            }
+            .clipShape(shape)
+            .clearLensGlass(shape, fallback: fallback)
+    }
+}
+
+/// In the Tiles style the header is a tile of its own.
+struct HeaderTile: ViewModifier {
+    @Environment(\.panelStyle) private var style
+
+    func body(content: Content) -> some View {
+        if style == .tiles {
+            content
+                .modifier(TileGlass(fallback: Theme.headerSurface))
+                .padding(.horizontal, CompactRowLayout.listInset)
+        } else {
+            content
+        }
+    }
+}
+
+/// In the Tiles style nothing lies behind the panel, so whatever is not part of a tile already gets one:
+/// the empty states, the loading rows, the lines at the foot of the panel. Elsewhere this does nothing.
+struct LooseTile: ViewModifier {
+    @Environment(\.panelStyle) private var style
+    /// Room inside the tile, for content that brings none.
+    var inset: CGFloat = 0
+    /// A gap above, for a tile that follows another.
+    var gapAbove = false
+    /// The panel's side margin, for content that does not already keep it.
+    var keepsSideMargin = true
+    var alignment: Alignment = .center
+
+    func body(content: Content) -> some View {
+        if style == .tiles {
+            content
+                .padding(inset)
+                .frame(maxWidth: .infinity, alignment: alignment)
+                .modifier(TileGlass(fallback: Theme.settingsGroupSurface))
+                .padding(.horizontal, keepsSideMargin ? CompactRowLayout.listInset : 0)
+                .padding(.top, gapAbove ? PanelStyle.tileGap : 0)
+        } else {
+            content
+        }
+    }
+}
+
+/// In the Tiles style whatever scrolls is cut to a tile's shape, so that a tile leaving the scrolling area
+/// keeps round corners instead of being sliced straight.
+struct TileScrollClip: ViewModifier {
+    @Environment(\.panelStyle) private var style
+
+    // One modifier for every style, with only the radius changing: an `if` here would make the scroll view a
+    // different view when the style changes, and it would forget how far it was scrolled.
+    func body(content: Content) -> some View {
+        content.clipShape(
+            RoundedRectangle(cornerRadius: style == .tiles ? PanelStyle.tileCornerRadius : 0, style: .continuous)
+        )
+    }
+}
+
+/// What covers the whole panel, such as the request for a star, is cut to a tile's shape in the Tiles style.
+/// With a sheet behind the panel, the sheet does the cutting.
+struct PanelOverlayClip: ViewModifier {
+    @Environment(\.panelStyle) private var style
+
+    func body(content: Content) -> some View {
+        if style == .tiles {
+            content
+                .clipShape(RoundedRectangle(cornerRadius: PanelStyle.tileCornerRadius, style: .continuous))
+                .padding(.horizontal, CompactRowLayout.listInset)
+        } else {
+            content
         }
     }
 }

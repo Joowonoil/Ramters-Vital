@@ -7,24 +7,33 @@ struct ContentView: View {
     @ObservedObject var appUpdater: AppUpdater
     @ObservedObject var githubStarPrompt: GitHubStarPromptModel
     @State private var isShowingSettings: Bool
-    @State private var isShowingLogo = false
+    @State private var isShowingLogo: Bool
 
     init(
         viewModel: UsageViewModel, appUpdater: AppUpdater, githubStarPrompt: GitHubStarPromptModel,
-        startInSettings: Bool = false
+        startInSettings: Bool = false, startShowingLogo: Bool = false
     ) {
         self.viewModel = viewModel
         self.appUpdater = appUpdater
         self.githubStarPrompt = githubStarPrompt
         _isShowingSettings = State(initialValue: startInSettings)
+        _isShowingLogo = State(initialValue: startShowingLogo)
     }
 
     private var hasOverlay: Bool { isShowingLogo || githubStarPrompt.isPresented }
 
     static let preferredWidth: CGFloat = 652
 
+    #if DEBUG
+    /// Lets a preview make the panel short enough for its list to scroll.
+    static var heightLimitForPreview: CGFloat?
+    #endif
+
     static func preferredHeight() -> CGFloat {
         let visibleHeight = NSScreen.main?.visibleFrame.height ?? 900
+        #if DEBUG
+        if let heightLimitForPreview { return heightLimitForPreview }
+        #endif
         return min(720, floor(visibleHeight * 0.85))
     }
 
@@ -38,6 +47,7 @@ struct ContentView: View {
                 HeaderView(vm: viewModel, isShowingSettings: $isShowingSettings) {
                     isShowingLogo = true
                 }
+                .modifier(HeaderTile())
                 HeaderRule()
 
                 if isShowingSettings {
@@ -45,9 +55,9 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity, maxHeight: Self.listMaxHeight())
                 } else {
                     if viewModel.isLoading && viewModel.accounts.isEmpty && !viewModel.tracking.enabled.isEmpty {
-                        SkeletonView()
+                        SkeletonView().modifier(LooseTile())
                     } else if !viewModel.hasAnyAccount {
-                        emptyState
+                        emptyState.modifier(LooseTile())
                     } else {
                         if viewModel.showsMenuBarUsageHint {
                             MenuBarUsageHint(
@@ -59,15 +69,19 @@ struct ContentView: View {
                         // Classic frames the list, so its margin is outside the frame. On glass the margin moves
                         // inside the scrolling area: the lamp of the account in use stands in it, and a
                         // list that stopped short of the panel's edge would cut the lamp and its glow off.
-                        let isFramed = viewModel.effectivePanelStyle == .classic
+                        // Tiles keep the margin outside again: there the lamp stands inside its tile, and the
+                        // scrolling area is cut to a tile's shape.
+                        let style = viewModel.effectivePanelStyle
+                        let isFramed = style == .classic || style == .tiles
                         ScrollView(.vertical) {
                             AccountListView(vm: viewModel)
                                 .frame(maxWidth: .infinity)
                                 .padding(.horizontal, isFramed ? 0 : CompactRowLayout.listInset)
                         }
                         .modifier(ListContainerChrome())
+                        .modifier(TileScrollClip())
                         .padding(.horizontal, isFramed ? CompactRowLayout.listInset : 0)
-                        .padding(.vertical, 7)
+                        .padding(.vertical, style == .tiles ? 0 : 7)
                         .frame(
                             maxHeight: Self.listMaxHeight()
                                 - (viewModel.showsMenuBarUsageHint ? MenuBarUsageHint.height : 0)
@@ -75,12 +89,12 @@ struct ContentView: View {
                     }
                 }
 
-                thinDivider
+                if viewModel.effectivePanelStyle != .tiles { thinDivider }
 
                 if !isShowingSettings && viewModel.errorsCount > 0 {
                     HStack {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundColor(Theme.warningText)
+                            .foregroundColor(Theme.warningText(onBareGlass: viewModel.effectivePanelStyle.isBareGlass))
                             .font(.system(size: 11))
                         Text("\(viewModel.errorsCount) account(s) with errors")
                             .font(.system(size: 11))
@@ -88,11 +102,13 @@ struct ContentView: View {
                         Spacer()
                     }
                     .padding(.horizontal, 12).padding(.vertical, 4)
-                    thinDivider
+                    .modifier(LooseTile(gapAbove: true))
+                    if viewModel.effectivePanelStyle != .tiles { thinDivider }
                 }
 
                 if let accountActionError = viewModel.accountActionError ?? viewModel.claudeTrackingError {
                     FooterView(message: accountActionError)
+                        .modifier(LooseTile(gapAbove: true))
                 }
             }
             .disabled(hasOverlay)
@@ -100,10 +116,12 @@ struct ContentView: View {
 
             if githubStarPrompt.isPresented {
                 GitHubStarPromptView(model: githubStarPrompt)
+                    .modifier(PanelOverlayClip())
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
                     .zIndex(1)
             } else if isShowingLogo {
                 BrandPreviewView { isShowingLogo = false }
+                    .modifier(PanelOverlayClip())
                     .transition(.opacity)
                     .zIndex(1)
             }
@@ -725,6 +743,7 @@ final class ShortcutTextField: NSTextField {
 
 /// "Updated 3 min ago" beside the toolbar, so the age of the numbers is never a guess.
 struct RefreshAgeLabel: View {
+    @Environment(\.panelStyle) private var style
     let lastUpdated: Date?
     let isLoading: Bool
     let refreshInterval: TimeInterval?
@@ -738,7 +757,7 @@ struct RefreshAgeLabel: View {
                 Text(text)
                     .font(.system(size: 10.5, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(isOld ? Theme.warningText : Color.secondary)
+                    .foregroundStyle(isOld ? Theme.warningText(onBareGlass: style.isBareGlass) : Color.secondary)
                     .lineLimit(1)
                     .padding(.trailing, 4)
                     .help(lastUpdated.map { "Usage last fetched \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "")
@@ -819,20 +838,23 @@ struct MenuBarUsageHint: View {
         .frame(height: Self.height - 7)
         .modifier(HintChrome())
         .padding(.horizontal, 8)
-        .padding(.top, 7)
+        // A tile follows the header's gap and leaves one of its own below.
+        .padding(.top, style == .tiles ? 0 : 7)
+        .padding(.bottom, style == .tiles ? PanelStyle.tileGap : 0)
     }
 }
 
 // MARK: - Footer
 
 struct FooterView: View {
+    @Environment(\.panelStyle) private var style
     let message: String
 
     var body: some View {
         HStack(spacing: 8) {
             Text(message)
                 .font(.system(size: 11))
-                .foregroundColor(Theme.warningText)
+                .foregroundColor(Theme.warningText(onBareGlass: style.isBareGlass))
                 .lineLimit(1)
                 .truncationMode(.tail)
 

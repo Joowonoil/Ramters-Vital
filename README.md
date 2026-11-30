@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.11.2/RamtersVital-1.11.2.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.0/RamtersVital-1.12.0.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -43,7 +43,7 @@
 - On macOS, choose a menu bar symbol in Settings: Pixel V (default), Open Gauge, Classic Waveform, or one of three hamster designs.
 - On macOS, turn on **Settings → Menu Bar Usage** to see remaining quota as one to three small bars beside the menu bar symbol, without opening the panel.
 - On macOS, click an account row to see its usage pace: how fast each limit is going down and whether it will last until its reset.
-- On macOS 26 and later, choose how the panel looks in **Settings → Panel Style**: the opaque Classic look or one of five glass styles.
+- On macOS 26 and later, choose how the panel looks in **Settings → Panel Style**: the opaque Classic look or one of seven glass styles.
 - On macOS, turn on **Settings → Low Usage Alerts** to be notified when an account signed in on this Mac drops below 20% or 5%.
 - Group accounts by workspace/team
 - Add local display aliases so personal accounts are easy to identify
@@ -77,7 +77,7 @@
 - **Local-First** — All data stays on your machine; no cloud sync
 - **Secure Token Storage** — Saved Claude and Gemini credentials use the macOS Keychain; sensitive Codex files use owner-only permissions
 - **Menu Bar Usage on macOS** — One to three quota bars beside the menu bar symbol, each bound to an account and a limit, with an optional percentage and a standard or rainbow color
-- **Panel Styles on macOS 26 and later** — Classic, Sheet, Cards, Lens, Smoke, and Crystal: the opaque look or five ways of drawing the panel on glass, switched instantly from Settings
+- **Panel Styles on macOS 26 and later** — Classic, Sheet, Cards, Lens, Smoke, Crystal, Liquid, and Tiles: the opaque look or seven ways of drawing the panel on glass, switched instantly from Settings
 - **Usage Pace on macOS** — Click an account row for a small chart of each limit, its recent rate of use, and whether it will run out before the reset; estimated from readings kept on your Mac
 - **Low Usage Alerts on macOS** — An optional notification when an account signed in on this Mac drops below 20% or 5% after an automatic refresh
 - **Settings Panel** — Manage Launch at Login, usage refresh, reset notifications, low usage alerts, and application updates inside the menu bar popover
@@ -125,7 +125,7 @@ A line with no value, such as a signed-out provider or an account that failed to
 ## Panel Styles
 
 <p align="center">
-  <img src="docs/panel-styles.png" alt="The six panel styles of Ramter's Vital shown over the same colorful desktop: Classic, Sheet and Cards in light mode, Lens, Smoke and Crystal in dark mode" width="900">
+  <img src="docs/panel-styles.png" alt="The eight panel styles of Ramter's Vital shown over the same colorful desktop: Classic, Sheet, Cards and Liquid in light mode, Lens, Smoke, Crystal and Tiles in dark mode" width="900">
 </p>
 
 On macOS 26 and later, **Settings → Panel Style** changes how the panel is drawn. The change applies as soon as you pick it. Classic is the default.
@@ -135,7 +135,11 @@ On macOS 26 and later, **Settings → Panel Style** changes how the panel is dra
 - **Cards** — Each provider is a raised card on the glass, and the usage pace sits in a recess inside it.
 - **Lens** — The sheet stays flat, and the accounts in use, the group labels, and the controls float on it as lenses of Liquid Glass.
 - **Smoke** — A tinted pane that keeps every number crisp over any background, with a thread of the brand colors under the header.
-- **Crystal** — Clear Liquid Glass in a window of its own, with large corners and no arrow. If that window cannot be shown, the panel opens in the usual popover.
+- **Crystal** — Clear Liquid Glass in a window of its own, with large corners and no arrow.
+- **Liquid** — One sheet of the system's regular Liquid Glass in a window of its own: the material macOS itself uses for menus, which blurs what is behind it strongly and takes on its color.
+- **Tiles** — No sheet at all, as in Control Center. The header and each provider are separate tiles of clear Liquid Glass with rounded ends, the desktop shows between them, and the text is white in light mode too. The tiles are about half as bright as Control Center's, so that the text stays readable over a white window, where Control Center's own does not.
+
+Crystal, Liquid, and Tiles use a window of their own; if it cannot be shown, the panel opens in the usual popover. In Liquid and Tiles the brightness of the panel depends on what is behind it. The glass is kept within limits there (Liquid never crosses to the other side of mid-grey, Tiles never get bright), and colored text is drawn darker in light mode and paler in dark mode, so that every kind of text keeps a contrast of at least 3 to 1 over a white window, a dark one, or a wallpaper.
 
 In the glass styles, the account signed in on this Mac is lifted on a pane of its own, or on a lens in Lens and Crystal, with a small green lamp lit beside it. The lamp breathes slowly; it holds still with Reduce Motion on and in Low Power Mode. Green is otherwise kept for how much of a limit is left.
 
