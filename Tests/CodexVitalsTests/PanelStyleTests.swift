@@ -61,6 +61,31 @@ final class PanelStyleTests: XCTestCase {
         XCTAssertNil(PanelPresenter.appearance(for: .clear, otherwise: nil))
     }
 
+    // MARK: - Row heights
+
+    func testExtraLimitsAddOnlyTheRoomTheyNeed() {
+        XCTAssertEqual(CompactRowLayout.rowHeight(hasAlias: true, supplementaryRows: 0), 40)
+        XCTAssertEqual(CompactRowLayout.rowHeight(hasAlias: false, supplementaryRows: 0), 34)
+        // Two lines of limits decide the height, so an alias makes no difference.
+        XCTAssertEqual(CompactRowLayout.rowHeight(hasAlias: true, supplementaryRows: 1), 47)
+        XCTAssertEqual(CompactRowLayout.rowHeight(hasAlias: false, supplementaryRows: 1), 47)
+        XCTAssertEqual(CompactRowLayout.rowHeight(hasAlias: true, supplementaryRows: 2), 68)
+    }
+
+    // MARK: - The last row of a tile
+
+    func testThePaneOfATilesLastRowCurvesWithTheTile() {
+        let side = CompactRowLayout.paneTrailing(for: .tiles)
+        let below = CompactRowLayout.paneVerticalInset + CompactRowLayout.tileBottomInset
+        XCTAssertEqual(side, below)
+        // The same centre for both curves, so the pane's corner is never cut and the gap stays even around it.
+        XCTAssertEqual(CompactRowLayout.paneRadius(for: .tiles) + side, PanelStyle.tileCornerRadius)
+        for style in PanelStyle.allCases where style != .tiles {
+            XCTAssertEqual(CompactRowLayout.paneTrailing(for: style), CompactRowLayout.paneInset)
+            XCTAssertEqual(CompactRowLayout.paneRadius(for: style), Theme.rowCornerRadius)
+        }
+    }
+
     // MARK: - Room for the lamp
 
     private var glassStyles: [PanelStyle] { PanelStyle.allCases.filter { $0 != .classic } }

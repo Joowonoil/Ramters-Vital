@@ -307,11 +307,11 @@ private struct ReorderableAccountRow<Content: View>: View {
                     isDropTarget = isTargeted
                 }
                 .overlay {
-                    RoundedRectangle(cornerRadius: Theme.rowCornerRadius, style: .continuous)
+                    RoundedRectangle(cornerRadius: CompactRowLayout.paneRadius(for: style), style: .continuous)
                         .stroke(Theme.brandAccent.opacity(isDropTarget ? 0.72 : 0), lineWidth: 1)
                         .padding(.leading, CompactRowLayout.paneInset + CompactRowLayout.gutter(for: style))
-                        .padding(.trailing, CompactRowLayout.paneInset)
-                        .padding(.vertical, 2)
+                        .padding(.trailing, CompactRowLayout.paneTrailing(for: style))
+                        .padding(.vertical, CompactRowLayout.paneVerticalInset)
                 }
                 .animation(.easeOut(duration: 0.12), value: isDropTarget)
         } else {
@@ -320,8 +320,9 @@ private struct ReorderableAccountRow<Content: View>: View {
     }
 
     private var rowHeight: CGFloat {
-        let baseHeight: CGFloat = account.hasDisplayAlias ? 40 : 34
-        return baseHeight + CGFloat(account.supplementaryQuotaRowCount) * 22
+        CompactRowLayout.rowHeight(
+            hasAlias: account.hasDisplayAlias, supplementaryRows: account.supplementaryQuotaRowCount
+        )
     }
 
     private var dragPreview: some View {
@@ -640,6 +641,38 @@ enum CompactRowLayout {
     static let leadingControlWidth: CGFloat = 19
     /// How far the pane behind a row is inset from the row's own edge.
     static let paneInset: CGFloat = 4
+    /// A line of limits, and the gap between two of them.
+    static let metricLineHeight: CGFloat = 18
+    static let metricLineSpacing: CGFloat = 3
+    /// Above and below the lines of limits, from the row's edge, when they decide the row's height. It leaves
+    /// the text the same distance from its pane as the two lines of a name and an email have in a row
+    /// without extra limits: 6.5 points above.
+    static let metricBlockMargin: CGFloat = 4
+
+    /// As tall as the taller of the two sides needs: the name and email, or the lines of limits. One extra
+    /// limit, such as Fable, fits beside a name and email with little more than they take up themselves.
+    static func rowHeight(hasAlias: Bool, supplementaryRows: Int) -> CGFloat {
+        let identity: CGFloat = hasAlias ? 40 : 34
+        guard supplementaryRows > 0 else { return identity }
+        let lines = CGFloat(supplementaryRows + 1)
+        let block = lines * metricLineHeight + (lines - 1) * metricLineSpacing
+        return max(identity, block + metricBlockMargin * 2)
+    }
+    /// The pane's own top and bottom margin within its row.
+    static let paneVerticalInset: CGFloat = 2
+    /// Below the last row of a tile, so that its pane stands as far from the tile's bottom as from its side.
+    static let tileBottomInset: CGFloat = 4
+
+    /// How far the pane stays clear of the row's trailing edge.
+    static func paneTrailing(for style: PanelStyle) -> CGFloat {
+        style == .tiles ? paneVerticalInset + tileBottomInset : paneInset
+    }
+
+    /// In a tile the pane's corners run parallel to the tile's: the same centre, one margin further in.
+    static func paneRadius(for style: PanelStyle) -> CGFloat {
+        style == .tiles ? PanelStyle.tileCornerRadius - paneTrailing(for: .tiles) : Theme.rowCornerRadius
+    }
+
     /// The margin between the list and the edge of the panel.
     static let listInset: CGFloat = 8
 
@@ -740,8 +773,9 @@ struct AccountCompactRow: View {
 
     private var exhausted: Bool { account.isWeeklyExhausted }
     private var rowHeight: CGFloat {
-        let baseHeight: CGFloat = account.hasDisplayAlias ? 40 : 34
-        return baseHeight + CGFloat(account.supplementaryQuotaRowCount) * 22
+        CompactRowLayout.rowHeight(
+            hasAlias: account.hasDisplayAlias, supplementaryRows: account.supplementaryQuotaRowCount
+        )
     }
     private var canShowSwapControl: Bool {
         showsSwitchControls
@@ -809,13 +843,13 @@ struct AccountCompactRow: View {
                 if isActiveAccount {
                     ActiveRowBackground(hovered: hovered)
                 } else {
-                    RoundedRectangle(cornerRadius: Theme.rowCornerRadius, style: .continuous)
+                    RoundedRectangle(cornerRadius: CompactRowLayout.paneRadius(for: style), style: .continuous)
                         .fill(rowBackgroundColor)
                 }
             }
             .padding(.leading, CompactRowLayout.paneInset + gutter)
-            .padding(.trailing, CompactRowLayout.paneInset)
-            .padding(.vertical, 2)
+            .padding(.trailing, CompactRowLayout.paneTrailing(for: style))
+            .padding(.vertical, CompactRowLayout.paneVerticalInset)
         }
         .overlay {
             if style == .classic {
@@ -1038,15 +1072,16 @@ struct AccountCompactRow: View {
 
     private func usageMetrics(layout: CompactRowLayout.Metrics) -> some View {
         let width = layout.quotaAreaWidth + layout.planCycleWidth + layout.spacing
-        return VStack(alignment: .trailing, spacing: 3) {
-            HStack(spacing: layout.spacing) {
+        // The plan badge belongs to the account rather than to its first limit, so it is centred on the row.
+        return HStack(alignment: .center, spacing: layout.spacing) {
+            VStack(alignment: .trailing, spacing: CompactRowLayout.metricLineSpacing) {
                 quotaMetrics(layout: layout)
-                planCycleText(width: layout.planCycleWidth)
-            }
 
-            ForEach(account.independentQuotas) { detail in
-                supplementaryQuotaRows(detail, layout: layout, width: width)
+                ForEach(account.independentQuotas) { detail in
+                    supplementaryQuotaRows(detail, layout: layout, width: layout.quotaAreaWidth)
+                }
             }
+            planCycleText(width: layout.planCycleWidth)
         }
         .frame(width: width, alignment: .trailing)
     }
@@ -1075,7 +1110,6 @@ struct AccountCompactRow: View {
             }
             .foregroundStyle(.secondary)
             .lineLimit(1)
-            .padding(.trailing, layout.planCycleWidth + layout.spacing)
             .frame(width: width, height: 18)
             .help(detail.tooltip)
             .accessibilityLabel("\(detail.label): \(detail.tooltip)")
@@ -1097,8 +1131,7 @@ struct AccountCompactRow: View {
         width: CGFloat
     ) -> some View {
         let dimmed = window.isExhausted
-        // The percentage and the reset time sit in the weekly limit's columns of the line above,
-        // so the row stops short of the plan badge column.
+        // The percentage and the reset time sit in the weekly limit's columns of the line above.
         let meterWidth = layout.quotaAreaWidth - layout.weeklyResetWidth - 2
         return HStack(spacing: 2) {
             SupplementaryQuotaMeter(
@@ -1117,7 +1150,6 @@ struct AccountCompactRow: View {
                 help: window.hasKnownResetTime ? ResetFormatter.fullTooltip(seconds: window.resetAfterSeconds) : "Reset time unavailable"
             )
         }
-        .padding(.trailing, layout.planCycleWidth + layout.spacing)
         .frame(width: width, alignment: .trailing)
         .opacity(dimmed ? 0.76 : 1)
     }

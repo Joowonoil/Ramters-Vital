@@ -319,7 +319,9 @@ struct ProviderSectionChrome: ViewModifier {
         if style == .cards {
             content.modifier(GlassCard())
         } else if style == .tiles {
-            content.modifier(TileGlass(fallback: Theme.settingsGroupSurface))
+            content
+                .padding(.bottom, CompactRowLayout.tileBottomInset)
+                .modifier(TileGlass(fallback: Theme.settingsGroupSurface))
         } else {
             content.background(Theme.providerSectionSurface(for: provider))
         }
@@ -361,7 +363,9 @@ struct ActiveRowBackground: View {
 
     var body: some View {
         let dark = scheme == .dark
-        let shape = RoundedRectangle(cornerRadius: style.usesLens ? 13 : Theme.rowCornerRadius, style: .continuous)
+        let shape = RoundedRectangle(
+            cornerRadius: style.usesLens ? 13 : CompactRowLayout.paneRadius(for: style), style: .continuous
+        )
         switch style {
         case .classic:
             shape.fill(Theme.activeRowSurface.opacity(hovered ? 1 : 0.78))
@@ -369,7 +373,9 @@ struct ActiveRowBackground: View {
             Color.clear.lensGlass(shape, fallback: Theme.activeRowSurface)
         case .sheet, .cards, .smoke, .liquid, .tiles:
             // A raised pane: lit along its top edge, with a soft shadow below.
-            shape.fill(Color.white.opacity(dark ? 0.09 : 0.44))
+            // A tile is already as bright as white text allows, so there the pane adds less and leaves the work
+            // to its edge.
+            shape.fill(Color.white.opacity(style == .tiles ? 0.045 : dark ? 0.09 : 0.44))
                 .overlay {
                     shape.strokeBorder(
                         LinearGradient(
@@ -386,7 +392,7 @@ struct ActiveRowBackground: View {
 
 // MARK: - Tiles
 
-/// A tile, made the way Control Center makes its own: clear Liquid Glass with capsule ends and white text,
+/// A tile, made the way Control Center makes its own: clear Liquid Glass with round corners and white text,
 /// in light mode too.
 ///
 /// Control Center itself (macOS 27.2, photographed over a white window, a dark one and a colourful wallpaper)
@@ -394,8 +400,10 @@ struct ActiveRowBackground: View {
 /// window its white text has a contrast of 1.7 and cannot be read. A panel full of small numbers cannot
 /// afford that, so a tile is the same clear glass at about half that brightness: the glass's own grey is
 /// taken out and what is left is dimmed, which keeps the colours of what is behind it and holds a white
-/// window to a brightness of about 0.36. Every kind of text then keeps a contrast of 3 or more over any
-/// backdrop; `dist/usage-preview/system-glass/audit/audit.py` measures it.
+/// window to a brightness of about 0.36. Estimated from the
+/// brightness of the glass in captures and the colours of the text, names, emails, times, percentages and tags
+/// then keep a contrast of about 3 or more over those backdrops, in ordinary rows and on the pane of the
+/// account in use. Text that is dimmed on purpose was not measured.
 struct TileGlass: ViewModifier {
     let fallback: Color
 

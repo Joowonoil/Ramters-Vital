@@ -44,9 +44,9 @@ enum PanelStyle: String, CaseIterable, Identifiable {
     static let userDefaultsKey = "panelStyle"
     /// The corners of a window of our own.
     static let windowCornerRadius: CGFloat = 24
-    /// The corners of a tile. Measured on Control Center (macOS 27.2): its 62-point tiles are capsules and its
-    /// large ones have corners of about 30 points.
-    static let tileCornerRadius: CGFloat = 30
+    /// The corners of a tile. Control Center's large tiles have corners of about 30 points, but nothing in them
+    /// reaches into the corners; here the last row of a tile does, and at 30 its pane was cut off.
+    static let tileCornerRadius: CGFloat = 20
     /// The gap between tiles; Control Center's is 12.5 to 13.5 points.
     static let tileGap: CGFloat = 12
 

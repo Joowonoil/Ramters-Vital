@@ -17,7 +17,7 @@ import SwiftUI
 ///     GLASS_OUT=<dir> GLASS_BACKDROP_ONLY=1 GLASS_SCENE_X=1250 GLASS_SCENE_TOP=0 CodexVitals --glass-preview
 ///
 /// A shot is `style:light|dark:scene`, where the scene is one of `list`, `rows`, `stress`, `settings`, `empty`,
-/// `search`, `loading`, `errors`, `overflow`, `star` and `logo`. The second form drives the presenter through
+/// `search`, `loading`, `errors`, `margins`, `overflow`, `star` and `logo`. The second form drives the presenter through
 /// opening, growing, changing hosts and closing, and writes what it measured to `mechanics.txt`; with
 /// `GLASS_LIVE=1` it also comes forward once, to ask where clicks would land and to press Escape. The third
 /// photographs the lamp at the top and the bottom of its breath and measures what the breathing costs.

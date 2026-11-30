@@ -2,12 +2,18 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.12.1 - 2026-12-01
+
+- Rows with an extra limit, such as Fable on Claude, are as tight as the others. They were 15 points taller than their content needed, which showed most on the account in use. The plan renewal badge is centered on its row.
+- Tiles: the corners are less round, and the pane of the account in use is no longer cut off in the last row of a tile. That pane is also a little darker, so its text stands out more over a white window.
+- Corrected the notes of 1.12.0, which claimed more about text contrast in Liquid and Tiles than had been measured.
+
 ## 1.12.0 - 2026-12-01
 
 - Two more panel styles in **Settings → Panel Style**, for eight in all. Both use a window of their own.
 - **Liquid** is one sheet of the system's regular Liquid Glass, the material macOS uses for its menus: it blurs what is behind the panel strongly and takes on its color.
 - **Tiles** has no sheet at all, as in Control Center. The header and each provider are separate tiles of clear Liquid Glass with rounded ends, the desktop shows between them, and the text is white in light mode too. The tiles are about half as bright as Control Center's, so that small numbers stay readable over a white window.
-- In these two styles the brightness of the panel depends on what is behind it, so the glass is kept within limits and colored text is drawn darker in light mode and paler in dark mode. Every kind of text keeps a contrast of at least 3 to 1 over a white window, a dark one, or a wallpaper.
+- In these two styles the brightness of the panel depends on what is behind it, so the glass is kept within limits and colored text is drawn darker in light mode and paler in dark mode.
 - Changing between Crystal, Liquid, and Tiles keeps the window where it is and only changes the glass behind the panel.
 
 ## 1.11.2 - 2026-12-01

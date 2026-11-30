@@ -19,7 +19,7 @@ enum SanitizedScreenshotRenderer {
         configure(viewModel)
         let extraRows = viewModel.accounts.filter(\.isGeminiAccount)
             .reduce(0) { $0 + max(0, $1.supplementaryQuotaRowCount - 1) }
-        let size = NSSize(width: 652, height: 465 + CGFloat(extraRows) * 22)
+        let size = NSSize(width: 652, height: 435 + CGFloat(extraRows) * (CompactRowLayout.metricLineHeight + CompactRowLayout.metricLineSpacing))
         let rootView = SanitizedProductScreenshot(viewModel: viewModel, icon: icon, height: size.height)
             .overlay {
                 if ProcessInfo.processInfo.environment["CODEX_VITALS_SCREENSHOT_LOGO"] == "1" {
@@ -358,6 +358,8 @@ extension SanitizedScreenshotRenderer {
     /// - `list`: the usual accounts plus two low ones, so the warning colours are on screen, with one row unfolded.
     /// - `stress`: grouped by workspace, with an account waiting for its reset and one that needs reconnecting.
     /// - `rows`: the same accounts with nothing unfolded and no hint above them.
+    /// - `margins`: rows with one, two and three lines of limits, a plan badge beside an extra limit, and such
+    ///   a row unfolded.
     /// - `errors`: `rows` with a failed account and a message at the foot of the panel.
     /// - `overflow`: `stress` in a panel short enough for the list to scroll. `star` and `logo` are `rows`
     ///   under the request for a star and the enlarged icon.
@@ -431,6 +433,27 @@ extension SanitizedScreenshotRenderer {
         if scene == "rows" || scene == "errors" || scene == "overflow" {
             viewModel.expandedAccountID = nil
             viewModel.dismissMenuBarUsageHint()
+        }
+        if scene == "margins" {
+            viewModel.dismissMenuBarUsageHint()
+            if let claude = viewModel.accounts.firstIndex(where: { $0.email == "claude@example.com" }) {
+                viewModel.accounts[claude] = account(
+                    id: "claude-native:sample-1", profileKey: nil, email: "claude@example.com",
+                    alias: "Claude Main", workspace: "Claude", plan: "Max 5x",
+                    fiveHour: 81, weekly: 73, fiveHourReset: 12_600, weeklyReset: 302_400,
+                    provider: .claude, providerProfileID: "claude-sample-1", providerIsActive: true,
+                    fable: 60, planDaysRemaining: 5
+                )
+            }
+            if let gemini = viewModel.accounts.firstIndex(where: \.isGeminiAccount) {
+                viewModel.accounts[gemini].geminiQuotaDetails = [ModelQuotaDetail(
+                    id: "carbon", label: "Carbon", windows: [
+                        QuotaWindow(limitSeconds: QuotaWindow.fiveHourSeconds, remainingPercent: 79, resetAfterSeconds: 9_600),
+                        QuotaWindow(limitSeconds: QuotaWindow.weeklySeconds, remainingPercent: 54, resetAfterSeconds: 302_400),
+                    ]
+                )]
+            }
+            viewModel.expandedAccountID = "claude-native:sample-1"
         }
         if scene == "errors" {
             // The two lines at the foot of the panel: a count of failed accounts and a message.

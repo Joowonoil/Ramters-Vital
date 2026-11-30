@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.0/RamtersVital-1.12.0.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.1/RamtersVital-1.12.1.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -139,7 +139,7 @@ On macOS 26 and later, **Settings → Panel Style** changes how the panel is dra
 - **Liquid** — One sheet of the system's regular Liquid Glass in a window of its own: the material macOS itself uses for menus, which blurs what is behind it strongly and takes on its color.
 - **Tiles** — No sheet at all, as in Control Center. The header and each provider are separate tiles of clear Liquid Glass with rounded ends, the desktop shows between them, and the text is white in light mode too. The tiles are about half as bright as Control Center's, so that the text stays readable over a white window, where Control Center's own does not.
 
-Crystal, Liquid, and Tiles use a window of their own; if it cannot be shown, the panel opens in the usual popover. In Liquid and Tiles the brightness of the panel depends on what is behind it. The glass is kept within limits there (Liquid never crosses to the other side of mid-grey, Tiles never get bright), and colored text is drawn darker in light mode and paler in dark mode, so that every kind of text keeps a contrast of at least 3 to 1 over a white window, a dark one, or a wallpaper.
+Crystal, Liquid, and Tiles use a window of their own; if it cannot be shown, the panel opens in the usual popover. In Liquid and Tiles the brightness of the panel depends on what is behind it. The glass is kept within limits there (Liquid never crosses to the other side of mid-grey, Tiles never get bright), and colored text is drawn darker in light mode and paler in dark mode. Estimated on macOS 27.2 over a white window, a dark one, and a wallpaper, names, email addresses, times, percentages, and tags keep a contrast of about 3 to 1 or more; text that is dimmed on purpose, such as a limit that is used up, is fainter.
 
 In the glass styles, the account signed in on this Mac is lifted on a pane of its own, or on a lens in Lens and Crystal, with a small green lamp lit beside it. The lamp breathes slowly; it holds still with Reduce Motion on and in Low Power Mode. Green is otherwise kept for how much of a limit is left.
 
