@@ -23,7 +23,11 @@
 </p>
 
 <p align="center">
-  If Ramter's Vital saves you time, a ⭐ on GitHub helps the developer a lot. You can also <a href="https://github.com/sponsors/Joowonoil">sponsor its development</a>.
+  If Ramter's Vital saves you time, a ⭐ on GitHub helps the developer a lot.
+</p>
+
+<p align="center">
+  <a href="https://github.com/sponsors/Joowonoil"><img src="docs/sponsor-hamster.svg" alt="Feed the hamster: sponsor the developer on GitHub Sponsors" height="74"></a>
 </p>
 
 <p align="center">
@@ -36,7 +40,7 @@
 
 - View best-effort Codex quota and usage across all your accounts
 - On macOS, use **Settings → Usage Tracking** to turn Codex, Claude, and Gemini (experimental) on or off independently. Turning one off hides its rows and skips it during manual and automatic refresh without removing accounts or signing out.
-- On macOS, choose a menu bar symbol in Settings: Pixel V (default), Open Gauge, Classic Waveform, or one of three Hamham designs.
+- On macOS, choose a menu bar symbol in Settings: Pixel V (default), Open Gauge, Classic Waveform, or one of three hamster designs.
 - On macOS, turn on **Settings → Menu Bar Usage** to see remaining quota as one to three small bars beside the menu bar symbol, without opening the panel.
 - Group accounts by workspace/team
 - Add local display aliases so personal accounts are easy to identify
