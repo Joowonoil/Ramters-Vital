@@ -30,9 +30,12 @@ enum PanelStyle: String, CaseIterable, Identifiable {
     /// Shown in a window of its own rather than in the popover.
     var needsOwnWindow: Bool { self == .crystal }
 
-    /// Whether this Mac can draw anything but Classic.
+    /// Whether this Mac can draw anything but Classic. A build made with an SDK older than macOS 26 has no
+    /// glass to draw with, so it only ever offers Classic. `VITAL_NO_GLASS` forces that build for checking it.
     static var isSelectable: Bool {
+        #if compiler(>=6.2) && !VITAL_NO_GLASS
         if #available(macOS 26.0, *) { return true }
+        #endif
         return false
     }
 

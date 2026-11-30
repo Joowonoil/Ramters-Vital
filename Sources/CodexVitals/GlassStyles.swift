@@ -6,11 +6,15 @@ extension View {
     /// A lens of Liquid Glass behind the view, or a plain fill where the system has none.
     @ViewBuilder
     func lensGlass(_ shape: some Shape, tint: Color? = nil, fallback: Color) -> some View {
+        #if compiler(>=6.2) && !VITAL_NO_GLASS
         if #available(macOS 26.0, *) {
             glassEffect(.regular.tint(tint), in: shape)
         } else {
             background(fallback, in: shape)
         }
+        #else
+        background(fallback, in: shape)
+        #endif
     }
 }
 

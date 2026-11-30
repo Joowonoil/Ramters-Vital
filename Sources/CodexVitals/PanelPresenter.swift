@@ -137,6 +137,7 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
     // MARK: - Window
 
     private func showWindow() -> Bool {
+        #if compiler(>=6.2) && !VITAL_NO_GLASS
         guard #available(macOS 26.0, *), anchorView?.window != nil else { return false }
         let panel = (window as? CrystalPanel) ?? CrystalPanel()
         window = panel
@@ -164,14 +165,19 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
             return false
         }
         return true
+        #else
+        return false
+        #endif
     }
 
     private func dismantleWindow() {
         sizeObservation = nil
         window?.orderOut(nil)
+        #if compiler(>=6.2) && !VITAL_NO_GLASS
         if #available(macOS 26.0, *) {
             (window as? CrystalPanel)?.release(controller.view)
         }
+        #endif
     }
 
     /// Keeps the window under the status item, growing downwards as the content does.
@@ -251,6 +257,7 @@ final class PanelPresenter: NSObject, NSPopoverDelegate {
     }
 }
 
+#if compiler(>=6.2) && !VITAL_NO_GLASS
 /// The Crystal style's window: clear Liquid Glass with large corners and no arrow.
 ///
 /// It floats above ordinary windows but below alerts, so the alerts the panel raises are never hidden behind it.
@@ -307,3 +314,4 @@ final class CrystalPanel: NSPanel {
         view.layer?.masksToBounds = false
     }
 }
+#endif
