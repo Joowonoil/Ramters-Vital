@@ -2,6 +2,11 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.9.0 - 2026-11-30
+
+- Show remaining quota in the macOS menu bar. Turn on **Settings → Menu Bar Usage** to add one to three bars beside the menu bar symbol. Each bar follows the account signed in on this Mac for GPT, Claude, or Gemini, or any saved account, and shows its 5-hour limit, its weekly limit, or whichever has less left.
+- Lines from different providers get a small logo and different accounts are numbered; the labels can be turned off. Show the percentage beside or inside the bars, and choose the standard color or a moving rainbow. A bar turns orange under 20% and red under 5%, and dims once its reset time has passed until the next refresh.
+
 ## 1.8.4 (macOS) / 1.1.2 (Windows) - 2026-11-30
 
 - The account group is now labeled GPT. Hover over a Codex quota to see the remaining percentage, followed by the Astra and Sol shared-quota label.

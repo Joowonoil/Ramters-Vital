@@ -17,6 +17,12 @@ struct SettingsView: View {
                     generalSettings
                 }
 
+                settingsSection("Menu Bar Usage") {
+                    menuBarUsageSettings
+                }
+
+                menuBarUsageNotes
+
                 settingsSection("Usage Tracking") {
                     trackingSettings
                 }
@@ -164,6 +170,205 @@ struct SettingsView: View {
                 .help("Notify after an automatic refresh confirms that usage has reset")
             }
         }
+    }
+
+    private var menuBarUsageSettings: some View {
+        VStack(spacing: 0) {
+            settingsRow {
+                Toggle(isOn: Binding(
+                    get: { viewModel.menuBarUsage.isEnabled },
+                    set: { viewModel.setMenuBarUsageEnabled($0) }
+                )) {
+                    settingsLabel("Show Usage in Menu Bar", systemImage: "chart.bar.fill")
+                }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(Theme.brandAccent)
+                .help("Show remaining quota as small bars beside the menu bar symbol")
+            }
+
+            if viewModel.menuBarUsage.isEnabled {
+                settingsDivider
+
+                settingsRow {
+                    HStack(spacing: 10) {
+                        settingsLabel("Lines", systemImage: "line.3.horizontal")
+                        Spacer(minLength: 8)
+                        Picker("Lines", selection: menuBarUsageBinding(\.lineCount)) {
+                            ForEach(1...MenuBarUsageSettings.maxLines, id: \.self) { count in
+                                Text("\(count)").tag(count)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .controlSize(.small)
+                        .frame(width: 110)
+                    }
+                }
+
+                let markers = viewModel.menuBarUsageLines().lines.map(\.marker)
+                ForEach(0..<viewModel.menuBarUsage.lineCount, id: \.self) { index in
+                    settingsDivider
+                    settingsRow {
+                        menuBarUsageLineRow(index, marker: index < markers.count ? markers[index] : .none)
+                    }
+                }
+
+                if viewModel.menuBarUsage.lineCount > 1 {
+                    settingsDivider
+
+                    settingsRow {
+                        Toggle(isOn: menuBarUsageBinding(\.showsMarkers)) {
+                            settingsLabel("Line Labels", systemImage: "tag")
+                        }
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .tint(Theme.brandAccent)
+                        .help("Show a provider logo or an account number beside bars that belong to different accounts")
+                    }
+                }
+
+                settingsDivider
+
+                settingsRow {
+                    HStack(spacing: 10) {
+                        settingsLabel("Percentage", systemImage: "percent")
+                        Spacer(minLength: 8)
+                        Picker("Percentage", selection: menuBarUsageBinding(\.percent)) {
+                            ForEach(MenuBarUsageSettings.PercentPlacement.allCases, id: \.self) { placement in
+                                Text(placement.title).tag(placement)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .controlSize(.small)
+                        .frame(width: 190)
+                        .help("Show the remaining percentage beside each bar or inside it")
+                    }
+                }
+
+                settingsDivider
+
+                settingsRow {
+                    HStack(spacing: 10) {
+                        settingsLabel("Bar Color", systemImage: "paintpalette")
+                        Spacer(minLength: 8)
+                        Picker("Bar Color", selection: menuBarUsageBinding(\.palette)) {
+                            ForEach(MenuBarUsageSettings.Palette.allCases, id: \.self) { palette in
+                                Text(palette.title).tag(palette)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .controlSize(.small)
+                        .frame(width: 160)
+                        .help("Bars under 20% turn orange and under 5% red in either color")
+                    }
+                }
+            }
+        }
+    }
+
+    private func menuBarUsageLineRow(_ index: Int, marker: MenuBarUsageLine.Marker) -> some View {
+        let source = viewModel.menuBarUsage.slots[index].source
+        let providers = AccountProvider.allCases.filter {
+            viewModel.tracking.enabled.contains($0) || source == .active($0)
+        }
+        let groups = UsageViewModel.groupByProvider(viewModel.accounts)
+        let isMissing: Bool = {
+            guard case .account(let id) = source else { return false }
+            return !viewModel.accounts.contains { $0.id == id }
+        }()
+        return HStack(spacing: 8) {
+            Label {
+                Text("Line \(index + 1)")
+                    .font(Theme.settingsLabelFont)
+                    .foregroundStyle(.primary)
+            } icon: {
+                menuBarUsageMarker(marker)
+                    .frame(width: 16, height: 16)
+            }
+            Spacer(minLength: 8)
+            Picker("Account", selection: menuBarUsageBinding(\.slots[index].source)) {
+                Section("Signed in on this Mac") {
+                    ForEach(providers, id: \.self) { provider in
+                        Text("Active \(provider.menuBarName) account")
+                            .tag(MenuBarUsageSettings.Source.active(provider))
+                    }
+                }
+                ForEach(groups, id: \.provider) { group in
+                    Section(group.provider.menuBarName) {
+                        ForEach(group.accounts) { account in
+                            Text(account.displayName).tag(MenuBarUsageSettings.Source.account(account.id))
+                        }
+                    }
+                }
+                if isMissing {
+                    Text("Unavailable account").tag(source)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .controlSize(.small)
+            .frame(width: 210)
+            .help("Whose quota this bar shows")
+            Picker("Limit", selection: menuBarUsageBinding(\.slots[index].window)) {
+                ForEach(MenuBarUsageSettings.Window.allCases, id: \.self) { window in
+                    Text(window.title).tag(window)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .controlSize(.small)
+            .frame(width: 92)
+            .help("Lowest shows whichever limit has less left")
+        }
+    }
+
+    /// The same mark the menu bar draws beside this line.
+    @ViewBuilder
+    private func menuBarUsageMarker(_ marker: MenuBarUsageLine.Marker) -> some View {
+        switch marker {
+        case .none:
+            Image(systemName: "minus")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+        case .provider(let provider):
+            ProviderIconView(provider: provider)
+        case .number(let number):
+            Text("\(number)")
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var menuBarUsageNotes: some View {
+        let usage = viewModel.menuBarUsage
+        let digitsMoved = usage.percent == .inside
+            && MenuBarUsageRenderer.effectivePlacement(usage.percent, lineCount: usage.lineCount) != .inside
+        if usage.isEnabled, digitsMoved || viewModel.autoRefreshInterval == .off {
+            VStack(alignment: .leading, spacing: 4) {
+                if digitsMoved {
+                    Text("Three bars are too thin to hold digits, so the percentage is shown beside them.")
+                }
+                if viewModel.autoRefreshInterval == .off {
+                    Text("Auto Refresh is off, so the menu bar changes only when you refresh.")
+                }
+            }
+            .font(.system(size: 10.5, weight: .medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 2)
+        }
+    }
+
+    private func menuBarUsageBinding<Value>(
+        _ keyPath: WritableKeyPath<MenuBarUsageSettings, Value>
+    ) -> Binding<Value> {
+        Binding(
+            get: { viewModel.menuBarUsage[keyPath: keyPath] },
+            set: { viewModel.menuBarUsage[keyPath: keyPath] = $0 }
+        )
     }
 
     private var trackingSettings: some View {

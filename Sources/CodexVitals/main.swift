@@ -1,12 +1,11 @@
 import AppKit
-import Combine
 import Darwin
 import SwiftUI
 
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem!
-    private var menuBarSymbolSubscription: AnyCancellable?
+    private var menuBarUsageController: MenuBarUsageController?
     private var popover: NSPopover!
     private let viewModel = UsageViewModel()
     private let authMirrorService = CodexAuthMirrorService()
@@ -37,9 +36,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         guard let button = statusItem.button else { return }
         button.setAccessibilityLabel(AppInfo.name)
-        menuBarSymbolSubscription = viewModel.$menuBarSymbol.removeDuplicates().sink { [weak button] symbol in
-            button?.image = symbol.image
-        }
+        menuBarUsageController = MenuBarUsageController(button: button, viewModel: viewModel)
         button.action = #selector(togglePopover(_:))
         button.target = self
     }
@@ -132,6 +129,16 @@ MainActor.assumeIsolated {
             Darwin.exit(EXIT_SUCCESS)
         } catch {
             fputs("Failed to render sanitized screenshot: \(error)\n", stderr)
+            Darwin.exit(EXIT_FAILURE)
+        }
+    }
+    if CommandLine.arguments.contains("--render-menu-bar-usage-preview") {
+        app.setActivationPolicy(.prohibited)
+        do {
+            try MenuBarUsagePreviewRenderer.render()
+            Darwin.exit(EXIT_SUCCESS)
+        } catch {
+            fputs("Failed to render menu bar usage preview: \(error)\n", stderr)
             Darwin.exit(EXIT_FAILURE)
         }
     }

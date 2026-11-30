@@ -29,6 +29,9 @@ final class UsageViewModel: ObservableObject {
     @Published var menuBarSymbol: MenuBarSymbol = .stored() {
         didSet { menuBarSymbol.save() }
     }
+    @Published var menuBarUsage: MenuBarUsageSettings = .stored() {
+        didSet { if menuBarUsage != oldValue { menuBarUsage.save() } }
+    }
     @Published var groupByWorkspace = false {
         didSet { UserDefaults.standard.set(groupByWorkspace, forKey: "groupByWorkspace") }
     }
@@ -471,6 +474,23 @@ final class UsageViewModel: ObservableObject {
             return false
         }
         return activeCodexProfileKey == profileKey
+    }
+
+    // MARK: - Menu Bar Usage
+
+    func setMenuBarUsageEnabled(_ enabled: Bool) {
+        var settings = menuBarUsage
+        if enabled, !MenuBarUsageSettings.hasStoredValue() {
+            settings = .suggested(accounts: accounts, isActive: isActiveAccount)
+        }
+        settings.isEnabled = enabled
+        menuBarUsage = settings
+    }
+
+    func menuBarUsageLines(now: Date = Date()) -> MenuBarUsageResolver.Result {
+        MenuBarUsageResolver.resolve(
+            menuBarUsage, accounts: accounts, isActive: isActiveAccount, lastRefresh: lastRefresh, now: now
+        )
     }
 
     func showsSwitchControls(for account: Account) -> Bool {

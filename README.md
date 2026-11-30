@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.8.4/RamtersVital-1.8.4.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.9.0/RamtersVital-1.9.0.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -33,6 +33,7 @@
 - View best-effort Codex quota and usage across all your accounts
 - On macOS, use **Settings → Usage Tracking** to turn Codex, Claude, and Gemini (experimental) on or off independently. Turning one off hides its rows and skips it during manual and automatic refresh without removing accounts or signing out.
 - On macOS, choose a menu bar symbol in Settings: Pixel V (default), Open Gauge, Classic Waveform, or one of three Hamham designs.
+- On macOS, turn on **Settings → Menu Bar Usage** to see remaining quota as one to three small bars beside the menu bar symbol, without opening the panel.
 - Group accounts by workspace/team
 - Add local display aliases so personal accounts are easy to identify
 - Choose Usage or Manual account order and drag rows into place; the first successful drop automatically enables Manual order
@@ -64,6 +65,7 @@
 - **Passive Auth Mirroring** — Codex-managed token rotations are mirrored back into saved local profiles
 - **Local-First** — All data stays on your machine; no cloud sync
 - **Secure Token Storage** — Saved Claude and Gemini credentials use the macOS Keychain; sensitive Codex files use owner-only permissions
+- **Menu Bar Usage on macOS** — One to three quota bars beside the menu bar symbol, each bound to an account and a limit, with an optional percentage and a standard or rainbow color
 - **Settings Panel** — Manage Launch at Login, usage refresh, reset notifications, and application updates inside the menu bar popover
 - **Signed Automatic Updates** — Sparkle on macOS and WinSparkle on direct Windows builds verify EdDSA signatures before installation
 - **Network-Friendly Refresh** — Automatic usage refresh defaults to 10 minutes, Claude requests use a 15-minute minimum and honor Anthropic backoff, and metadata is cached
@@ -89,6 +91,22 @@ Choose **Usage** in Settings to keep the best account to use now near the top, o
 - **Manual order** — Drag rows within a provider to persist a provider-specific order. With workspace grouping enabled, rows stay inside their current workspace.
 - **Exhausted accounts** — Sorted by who resets first, so you know which one will be usable again soonest.
 - **Free reset group** — Free-plan accounts waiting for session reset are grouped separately so daily-use paid/workspace accounts stay easier to scan.
+
+## Menu Bar Usage
+
+<p align="center">
+  <img src="docs/menu-bar-usage.png" alt="Examples of Ramter's Vital quota bars in the macOS menu bar: one to three bars, percentages beside or inside the bars, provider logos, account numbers, low-quota colors, and the rainbow color" width="900">
+</p>
+
+On macOS, turn on **Settings → Menu Bar Usage** to keep remaining quota visible beside the menu bar symbol. It is off by default.
+
+- **Lines** — Show one, two, or three bars.
+- **What each line shows** — Pick the account signed in on this Mac for GPT (Codex), Claude, or Gemini, or any saved account. Then pick its 5-hour limit, its weekly limit, or **Lowest**, whichever of its limits has less left.
+- **Line labels** — Lines from different providers get a small logo, and different accounts of one provider are numbered. Turn the labels off to show bars only.
+- **Percentage** — Hide it, show it beside each bar, or show it inside the bar. With three lines it is always shown beside the bars, because they are too thin to hold digits.
+- **Bar color** — Standard follows the menu bar's own color. Rainbow is a moving spectrum; it flows on the display you are working on and stands still on other displays, in Low Power Mode, and with Reduce Motion on. In both colors a bar turns orange under 20% and red under 5%.
+
+A line with no value, such as a signed-out provider or an account that failed to load, shows an empty bar instead of 0%. A bar is dimmed once its reset time has passed, until the next refresh brings a new value. Hover over the menu bar item to read each line in full.
 
 ## Requirements
 

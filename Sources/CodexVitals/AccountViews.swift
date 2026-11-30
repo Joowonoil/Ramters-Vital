@@ -1231,7 +1231,7 @@ struct SwitchAccountButton: View {
 struct CodexIconView: View {
     var foregroundColor: Color = .primary.opacity(0.82)
 
-    private static let image: NSImage = {
+    static let image: NSImage = {
         let codexPNG = Bundle.main.url(forResource: "codex", withExtension: "png")
         let repositoryAsset = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("Support/codex.png")
@@ -1255,7 +1255,7 @@ struct CodexIconView: View {
 struct ClaudeIconView: View {
     var foregroundColor: Color = Theme.warningText.opacity(0.9)
 
-    private static let image: NSImage = {
+    static let image: NSImage = {
         let repositoryAsset = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("Support/ClaudeSpark.png")
         let candidates = [
