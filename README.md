@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.11.0/RamtersVital-1.11.0.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.11.1/RamtersVital-1.11.1.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -136,6 +136,8 @@ On macOS 26 and later, **Settings → Panel Style** changes how the panel is dra
 - **Lens** — The sheet stays flat, and the accounts in use, the group labels, and the controls float on it as lenses of Liquid Glass.
 - **Smoke** — A tinted pane that keeps every number crisp over any background, with a thread of the brand colors under the header.
 - **Crystal** — Clear Liquid Glass in a window of its own, with large corners and no arrow. If that window cannot be shown, the panel opens in the usual popover.
+
+In the glass styles, the account signed in on this Mac is lifted on a pane of its own, or on a lens in Lens and Crystal, with a small green lamp lit beside it. Green is otherwise kept for how much of a limit is left.
 
 The glass styles show what is behind the panel, so they look different over different windows and wallpapers. Classic is used on macOS 13 to 15, and whenever **Reduce Transparency** is turned on in System Settings.
 

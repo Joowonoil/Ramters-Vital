@@ -357,6 +357,7 @@ extension SanitizedScreenshotRenderer {
     ///
     /// - `list`: the usual accounts plus two low ones, so the warning colours are on screen, with one row unfolded.
     /// - `stress`: grouped by workspace, with an account waiting for its reset and one that needs reconnecting.
+    /// - `rows`: the same accounts with nothing unfolded and no hint above them.
     /// - `settings`: the same accounts; the caller opens Settings.
     /// - `empty`: no accounts at all.
     static func glassPreviewViewModel(scene: String = "list") -> UsageViewModel {
@@ -419,6 +420,10 @@ extension SanitizedScreenshotRenderer {
             viewModel.expandedAccountID = personal.id
         }
         viewModel.setUsageHistoryForPreview(history)
+        if scene == "rows" {
+            viewModel.expandedAccountID = nil
+            viewModel.dismissMenuBarUsageHint()
+        }
         return viewModel
     }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Unfolds below an account row: for each limit, how it has been going down and where it is heading.
 struct AccountPaceDetail: View {
+    @Environment(\.panelStyle) private var style
     let account: Account
     @ObservedObject var vm: UsageViewModel
 
@@ -16,7 +17,8 @@ struct AccountPaceDetail: View {
                     )
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.leading, 14 + CompactRowLayout.gutter(for: style))
+            .padding(.trailing, 14)
             .padding(.top, 2)
             .padding(.bottom, 9)
         }

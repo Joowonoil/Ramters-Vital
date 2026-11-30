@@ -2,6 +2,11 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.11.1 - 2026-12-01
+
+- In the glass panel styles, the account signed in on this Mac is no longer washed in green. Its row is lifted on a pane of its own, or on a lens in Lens and Crystal, and a small green lamp is lit beside it. Green now only says how much of a limit is left. Classic is unchanged.
+- In the Cards style, the last column of a row no longer touches the edge of its card.
+
 ## 1.11.0 - 2026-12-01
 
 - Choose how the panel looks. On macOS 26 and later, **Settings → Panel Style** offers six styles: Classic, which is the look so far and stays the default, and Sheet, Cards, Lens, Smoke, and Crystal. The five new ones are glass and let what is behind the panel show through, each in its own way: one flat sheet, raised cards, floating lenses, a tinted pane, or clear glass. The change applies as soon as you pick it.

@@ -14,7 +14,7 @@ import SwiftUI
 ///     GLASS_OUT=<dir> GLASS_SHOTS="smoke:dark:list,crystal:light:settings" CodexVitals --glass-preview
 ///     GLASS_OUT=<dir> GLASS_MECHANICS=1 CodexVitals --glass-preview
 ///
-/// A shot is `style:light|dark:list|stress|settings|empty`. The second form drives the presenter through
+/// A shot is `style:light|dark:list|rows|stress|settings|empty`. The second form drives the presenter through
 /// opening, growing, changing hosts and closing, and writes what it measured to `mechanics.txt`.
 @MainActor
 final class GlassPreview {
@@ -89,6 +89,7 @@ final class GlassPreview {
         // Leave the debug build's own settings as they were found.
         UserDefaults.standard.removeObject(forKey: PanelStyle.userDefaultsKey)
         UserDefaults.standard.removeObject(forKey: "groupByWorkspace")
+        UserDefaults.standard.removeObject(forKey: "menuBarUsageHintDismissed")
         Darwin.exit(EXIT_SUCCESS)
     }
 
@@ -102,6 +103,8 @@ final class GlassPreview {
             viewModel: viewModel, appUpdater: AppUpdater(startingUpdater: false), githubStarPrompt: star,
             startInSettings: scene == "settings"
         )
+        // Rows must not show their hover state because the mouse happens to rest over the picture.
+        .allowsHitTesting(false)
         .environment(\.colorScheme, dark ? .dark : .light)
         let controller = NSHostingController(rootView: root)
         // As the app does it: a generous size first, which the content then corrects.

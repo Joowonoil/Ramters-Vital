@@ -56,12 +56,17 @@ struct ContentView: View {
                                 dismiss: { viewModel.dismissMenuBarUsageHint() }
                             )
                         }
+                        // Classic frames the list, so its margin is outside the frame. On glass the margin moves
+                        // inside the scrolling area: the lamp of the account in use stands in it, and a
+                        // list that stopped short of the panel's edge would cut the lamp and its glow off.
+                        let isFramed = viewModel.effectivePanelStyle == .classic
                         ScrollView(.vertical) {
                             AccountListView(vm: viewModel)
                                 .frame(maxWidth: .infinity)
+                                .padding(.horizontal, isFramed ? 0 : CompactRowLayout.listInset)
                         }
                         .modifier(ListContainerChrome())
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, isFramed ? CompactRowLayout.listInset : 0)
                         .padding(.vertical, 7)
                         .frame(
                             maxHeight: Self.listMaxHeight()

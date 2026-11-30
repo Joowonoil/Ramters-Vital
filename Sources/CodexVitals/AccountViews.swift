@@ -83,7 +83,6 @@ struct AccountListView: View {
             }
         }
         .padding(.vertical, style == .cards ? 8 : 4)
-        .padding(.horizontal, style == .cards ? 4 : 0)
     }
 
     private var displayedAccounts: [Account] {
@@ -223,7 +222,8 @@ struct AccountListView: View {
                 Rectangle()
                     .fill(Theme.listDivider)
                     .frame(height: 0.5)
-                    .padding(.horizontal, 10)
+                    .padding(.leading, 10 + CompactRowLayout.gutter(for: style))
+                    .padding(.trailing, 10)
             }
         }
     }
@@ -264,6 +264,7 @@ struct AccountListView: View {
 }
 
 private struct ReorderableAccountRow<Content: View>: View {
+    @Environment(\.panelStyle) private var style
     let account: Account
     @ObservedObject var viewModel: UsageViewModel
     let content: Content
@@ -299,7 +300,8 @@ private struct ReorderableAccountRow<Content: View>: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: Theme.rowCornerRadius, style: .continuous)
                         .stroke(Theme.brandAccent.opacity(isDropTarget ? 0.72 : 0), lineWidth: 1)
-                        .padding(.horizontal, 4)
+                        .padding(.leading, CompactRowLayout.paneInset + CompactRowLayout.gutter(for: style))
+                        .padding(.trailing, CompactRowLayout.paneInset)
                         .padding(.vertical, 2)
                 }
                 .animation(.easeOut(duration: 0.12), value: isDropTarget)
@@ -621,11 +623,34 @@ struct AccountRow: View {
 
 // MARK: - Compact Row
 
-private enum CompactRowLayout {
+enum CompactRowLayout {
     static let horizontalPadding: CGFloat = 12
     static let emailMinWidth: CGFloat = 164
     static let actionWidth: CGFloat = 24
     static let leadingControlWidth: CGFloat = 19
+    /// How far the pane behind a row is inset from the row's own edge.
+    static let paneInset: CGFloat = 4
+    /// The margin between the list and the edge of the panel.
+    static let listInset: CGFloat = 8
+
+    /// On glass every row starts this much further in, pane and all. The strip it leaves is where the lamp of
+    /// the account in use stands, outside the pane. A card needs a wider strip, because there the lamp has only
+    /// the card's own edge to stand away from, not the panel's.
+    static func gutter(for style: PanelStyle) -> CGFloat {
+        switch style {
+        case .classic: return 0
+        case .cards: return 11
+        case .sheet, .lens, .smoke, .crystal: return 8
+        }
+    }
+
+    /// Where the lamp starts, from the row's own edge: midway between the pane and what surrounds it, which is
+    /// the edge of the card in the Cards style and the edge of the panel everywhere else.
+    static func lampLeading(for style: PanelStyle) -> CGFloat {
+        let surround: CGFloat = style == .cards ? 0 : -listInset
+        let pane = paneInset + gutter(for: style)
+        return (surround + pane) / 2 - ActiveRowLamp.diameter / 2
+    }
 
     struct Metrics {
         let spacing: CGFloat
@@ -639,9 +664,11 @@ private enum CompactRowLayout {
         let actionWidth: CGFloat
     }
 
-    static func metrics(totalWidth: CGFloat) -> Metrics {
+    /// `gutter` is taken out of the quota area, which has that much unused room before its first limit; every
+    /// column keeps its width and the limits stay where they were.
+    static func metrics(totalWidth: CGFloat, gutter: CGFloat = 0) -> Metrics {
         let spacing: CGFloat = 3
-        let contentWidth = max(0, totalWidth - horizontalPadding * 2)
+        let contentWidth = max(0, totalWidth - horizontalPadding * 2 - gutter)
         let workspaceWidth: CGFloat = 58
         let metricWidth: CGFloat = 90
         let sessionResetWidth: CGFloat = 42
@@ -651,6 +678,7 @@ private enum CompactRowLayout {
             + weeklyResetWidth * 2
             + spacing
             + 4
+            - gutter
         let fixedWidth = leadingControlWidth
             + workspaceWidth
             + actionWidth
@@ -716,6 +744,8 @@ struct AccountCompactRow: View {
         (account.isClaudeAccount || account.isGeminiAccount) && account.providerStatus == "cached"
     }
 
+    private var gutter: CGFloat { CompactRowLayout.gutter(for: style) }
+
     private var rowBackgroundColor: Color {
         if isActiveAccount {
             return Theme.activeRowSurface.opacity(hovered ? 1 : 0.78)
@@ -732,7 +762,7 @@ struct AccountCompactRow: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let layout = CompactRowLayout.metrics(totalWidth: proxy.size.width)
+            let layout = CompactRowLayout.metrics(totalWidth: proxy.size.width, gutter: gutter)
             let freeResetWidth = layout.quotaAreaWidth
                 + layout.planCycleWidth
                 + layout.spacing
@@ -757,7 +787,8 @@ struct AccountCompactRow: View {
                     usageMetrics(layout: layout)
                 }
             }
-            .padding(.horizontal, CompactRowLayout.horizontalPadding)
+            .padding(.leading, CompactRowLayout.horizontalPadding + gutter)
+            .padding(.trailing, CompactRowLayout.horizontalPadding)
             .padding(.vertical, 7)
             .frame(width: proxy.size.width, height: rowHeight, alignment: .leading)
             .contentShape(Rectangle())
@@ -772,7 +803,8 @@ struct AccountCompactRow: View {
                         .fill(rowBackgroundColor)
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.leading, CompactRowLayout.paneInset + gutter)
+            .padding(.trailing, CompactRowLayout.paneInset)
             .padding(.vertical, 2)
         }
         .overlay {
@@ -785,11 +817,16 @@ struct AccountCompactRow: View {
         }
         .overlay(alignment: .leading) {
             if isActiveAccount {
-                // In a lens the bar moves inside the rounder corner.
-                Capsule()
-                    .fill(Theme.healthyAccent)
-                    .frame(width: 2.5, height: max(14, rowHeight - (style.usesLens ? 18 : 12)))
-                    .padding(.leading, style.usesLens ? 9 : 6)
+                if style == .classic {
+                    Capsule()
+                        .fill(Theme.healthyAccent)
+                        .frame(width: 2.5, height: max(14, rowHeight - 12))
+                        .padding(.leading, 6)
+                } else {
+                    // Outside the pane, in the strip beside it.
+                    ActiveRowLamp()
+                        .offset(x: CompactRowLayout.lampLeading(for: style))
+                }
             }
         }
         .overlay(alignment: .bottom) {
@@ -929,10 +966,13 @@ struct AccountCompactRow: View {
             } else if showsSwitchControls && isActiveAccount {
                 ProviderIconView(provider: account.accountProvider)
                     .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 7, weight: .bold))
-                            .foregroundColor(Theme.healthyAccent)
-                            .background(Circle().fill(.black.opacity(0.72)))
+                        // On glass the lamp beside the row says this; the check would say it twice.
+                        if style == .classic {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 7, weight: .bold))
+                                .foregroundColor(Theme.healthyAccent)
+                                .background(Circle().fill(.black.opacity(0.72)))
+                        }
                     }
                     .help("Active in \(account.accountProvider.displayName)")
             } else if hovered && allowsRemoval {

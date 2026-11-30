@@ -45,6 +45,47 @@ final class PanelStyleTests: XCTestCase {
         XCTAssertEqual(PanelStyle.allCases.filter(\.usesLens), [.lens, .crystal])
     }
 
+    // MARK: - Room for the lamp
+
+    private var glassStyles: [PanelStyle] { PanelStyle.allCases.filter { $0 != .classic } }
+
+    func testTheGutterComesOutOfUnusedRoomAndNoColumnGetsNarrower() {
+        let plain = CompactRowLayout.metrics(totalWidth: 636)
+        XCTAssertEqual(CompactRowLayout.gutter(for: .classic), 0)
+
+        for style in glassStyles {
+            let gutter = CompactRowLayout.gutter(for: style)
+            let glass = CompactRowLayout.metrics(totalWidth: 636, gutter: gutter)
+
+            XCTAssertGreaterThan(gutter, 0, "\(style)")
+            XCTAssertEqual(glass.emailWidth, plain.emailWidth, "\(style)")
+            XCTAssertEqual(glass.workspaceWidth, plain.workspaceWidth, "\(style)")
+            XCTAssertEqual(glass.metricWidth, plain.metricWidth, "\(style)")
+            XCTAssertEqual(plain.quotaAreaWidth - glass.quotaAreaWidth, gutter, "\(style)")
+
+            // Two limits side by side, each a meter and its reset time, must still fit.
+            let twoLimits = glass.spacing
+                + (glass.metricWidth + 2 + glass.sessionResetWidth)
+                + glass.spacing
+                + (glass.metricWidth + 2 + glass.weeklyResetWidth)
+            XCTAssertGreaterThanOrEqual(glass.quotaAreaWidth, twoLimits, "\(style)")
+        }
+    }
+
+    func testTheLampStandsOutsideThePaneMidwayToWhatSurroundsIt() {
+        for style in glassStyles {
+            // From the row's own edge: the card ends where the row does, the panel one list margin further out.
+            let surround: CGFloat = style == .cards ? 0 : -CompactRowLayout.listInset
+            let pane = CompactRowLayout.paneInset + CompactRowLayout.gutter(for: style)
+            let lampStart = CompactRowLayout.lampLeading(for: style)
+            let lampEnd = lampStart + ActiveRowLamp.diameter
+
+            XCTAssertEqual(lampStart - surround, pane - lampEnd, accuracy: 0.001, "\(style)")
+            // Enough on either side to read as a gap.
+            XCTAssertGreaterThanOrEqual(pane - lampEnd, 4.5, "\(style)")
+        }
+    }
+
     // MARK: - Where the Crystal window goes
 
     func testTheWindowHangsCentredUnderTheStatusItem() {

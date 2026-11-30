@@ -270,6 +270,9 @@ struct SettingsGroupChrome: ViewModifier {
 }
 
 /// The row of an account that is signed in on this Mac.
+///
+/// Green already says how much of a limit is left, so on glass it is not also spent on "in use": the row is
+/// lifted on a pane of its own, or in the lens styles on a lens, and a small lamp is lit beside it.
 struct ActiveRowBackground: View {
     @Environment(\.panelStyle) private var style
     @Environment(\.colorScheme) private var scheme
@@ -282,18 +285,45 @@ struct ActiveRowBackground: View {
         case .classic:
             shape.fill(Theme.activeRowSurface.opacity(hovered ? 1 : 0.78))
         case .lens, .crystal:
-            // The lens says "this one"; the wash inside it keeps the green that says "in use".
-            shape.fill(Theme.healthyAccent.opacity(dark ? 0.16 : 0.13))
-                .lensGlass(shape, tint: Theme.healthyAccent.opacity(dark ? 0.34 : 0.30), fallback: Theme.activeRowSurface)
-        case .smoke:
-            shape.fill(
-                LinearGradient(
-                    colors: [Theme.healthyAccent.opacity(dark ? 0.24 : 0.20), Theme.healthyAccent.opacity(0.02)],
-                    startPoint: .leading, endPoint: .trailing
+            Color.clear.lensGlass(shape, fallback: Theme.activeRowSurface)
+        case .sheet, .cards, .smoke:
+            // A raised pane: lit along its top edge, with a soft shadow below.
+            shape.fill(Color.white.opacity(dark ? 0.09 : 0.44))
+                .overlay {
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(dark ? 0.28 : 0.95), Color.white.opacity(dark ? 0.05 : 0.30)],
+                            startPoint: .top, endPoint: .bottom
+                        ),
+                        lineWidth: 0.7
+                    )
+                }
+                .shadow(color: .black.opacity(dark ? 0.30 : 0.10), radius: 5, y: 2)
+        }
+    }
+}
+
+/// The pilot lamp of the account that is signed in on this Mac.
+///
+/// In dark mode it is a white-hot core with a green halo. On a bright pane a white core would vanish and leave
+/// a pale ring, so in light mode the lamp is a solid green bead with a smaller halo.
+struct ActiveRowLamp: View {
+    @Environment(\.colorScheme) private var scheme
+    static let diameter: CGFloat = 5.5
+
+    var body: some View {
+        let dark = scheme == .dark
+        Circle()
+            .fill(
+                RadialGradient(
+                    colors: dark ? [.white, Theme.healthyAccent] : [Color(hex: "8CF0A6"), Color(hex: "23B851")],
+                    center: .center, startRadius: 0, endRadius: dark ? 3.2 : Self.diameter / 2
                 )
             )
-        case .sheet, .cards:
-            shape.fill(Theme.healthyAccent.opacity(dark ? 0.15 : 0.13))
-        }
+            .frame(width: Self.diameter, height: Self.diameter)
+            .shadow(color: Theme.healthyAccent.opacity(dark ? 0.95 : 0.75), radius: dark ? 3 : 2.5)
+            .shadow(color: Theme.healthyAccent.opacity(dark ? 0.55 : 0.35), radius: dark ? 7 : 5)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
