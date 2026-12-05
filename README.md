@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.2/RamtersVital-1.12.2.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.3/RamtersVital-1.12.3.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -80,7 +80,7 @@
 - **Panel Styles on macOS 26 and later** — Classic, Sheet, Cards, Lens, Smoke, Crystal, Liquid, and Tiles: the opaque look or seven ways of drawing the panel on glass, switched instantly from Settings
 - **Usage Pace on macOS** — Click an account row for a small chart of each limit, its recent rate of use, and whether it will run out before the reset; estimated from readings kept on your Mac
 - **Low Usage Alerts on macOS** — An optional notification when an account signed in on this Mac drops below 20% or 5% after an automatic refresh
-- **Settings Panel** — Manage Launch at Login, usage refresh, reset notifications, low usage alerts, and application updates inside the menu bar popover
+- **Settings Panel** — Manage Launch at Login, usage refresh, reset notifications, low usage alerts, and application updates inside the menu bar popover. At its foot, two other apps from RamterStudio are listed; a click opens their page, and the list can be closed for good
 - **Signed Automatic Updates** — Sparkle on macOS and WinSparkle on direct Windows builds verify EdDSA signatures before installation
 - **Network-Friendly Refresh** — Automatic usage refresh defaults to 10 minutes, Claude requests use a 15-minute minimum and honor Anthropic backoff, and metadata is cached
 - **Usage or Manual Ordering** — Keep the usage-based recommendation order or drag rows into a persistent manual order, independently within each provider

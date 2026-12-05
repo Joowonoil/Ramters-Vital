@@ -17,7 +17,7 @@ import SwiftUI
 ///     GLASS_OUT=<dir> GLASS_BACKDROP_ONLY=1 GLASS_SCENE_X=1250 GLASS_SCENE_TOP=0 CodexVitals --glass-preview
 ///
 /// A shot is `style:light|dark:scene`, where the scene is one of `list`, `rows`, `stress`, `settings`, `empty`,
-/// `search`, `loading`, `errors`, `margins`, `overflow`, `star` and `logo`. The second form drives the presenter through
+/// `search`, `loading`, `errors`, `margins`, `overflow`, `star`, `logo` and `support` (Settings, from its foot). The second form drives the presenter through
 /// opening, growing, changing hosts and closing, and writes what it measured to `mechanics.txt`; with
 /// `GLASS_LIVE=1` it also comes forward once, to ask where clicks would land and to press Escape. The third
 /// photographs the lamp at the top and the bottom of its breath and measures what the breathing costs.
@@ -112,6 +112,7 @@ final class GlassPreview {
         UserDefaults.standard.removeObject(forKey: PanelStyle.userDefaultsKey)
         UserDefaults.standard.removeObject(forKey: "groupByWorkspace")
         UserDefaults.standard.removeObject(forKey: "menuBarUsageHintDismissed")
+        UserDefaults.standard.removeObject(forKey: StudioPromo.dismissedKey)
         Darwin.exit(EXIT_SUCCESS)
     }
 
@@ -154,9 +155,19 @@ final class GlassPreview {
             return
         }
         let shot = shots[index]
-        let presenter = makePanel(style: shot.style, dark: shot.dark, scene: shot.scene)
+        // `support` is Settings, from its foot.
+        let presenter = makePanel(style: shot.style, dark: shot.dark, scene: shot.scene == "support" ? "settings" : shot.scene)
         presenter.show()
         self.presenter = presenter
+        if shot.scene == "support" {
+            after(0.5) {
+                if let scroll = self.firstScrollView(in: self.controller?.view), let document = scroll.documentView {
+                    let bottom = max(0, document.frame.height - scroll.contentView.bounds.height)
+                    scroll.contentView.scroll(to: NSPoint(x: 0, y: bottom))
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                }
+            }
+        }
         if shot.scene == "overflow" {
             // Partway down, so that tiles leave the scrolling area at both ends.
             after(0.5) {

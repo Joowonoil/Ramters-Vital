@@ -2,6 +2,10 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.12.3 - 2026-12-05
+
+- Settings ends with two other apps from RamterStudio, MenuPiP and LumiMax, each with a line on what it does for someone who keeps an eye on coding agents. A click opens the app's page on the website; nothing is sent before that, and the links carry no tag. The ✕ beside the title hides the list for good.
+
 ## 1.12.2 - 2026-12-01
 
 - Claude plans carry their new names: Max 5x is Max, and Max 20x is Ultra.

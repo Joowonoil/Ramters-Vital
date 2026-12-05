@@ -13,6 +13,8 @@ struct SettingsView: View {
         ContentView.preferredWidth - (style == .tiles ? CompactRowLayout.listInset * 2 : 32)
     }
 
+    @SwiftUI.AppStorage(StudioPromo.dismissedKey) private var promoDismissed = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: style == .tiles ? PanelStyle.tileGap : 14) {
@@ -43,6 +45,10 @@ struct SettingsView: View {
                     aboutSettings
                 }
 
+                if !promoDismissed {
+                    studioPromo
+                }
+
                 quitCard
             }
             .frame(width: contentWidth)
@@ -56,6 +62,76 @@ struct SettingsView: View {
             viewModel.refreshResetNotificationAuthorization()
             appUpdater.refreshSettings()
         }
+    }
+
+    // MARK: - More from RamterStudio
+
+    /// The studio's other apps, each with what it does for someone watching coding agents. Closing it is for good.
+    private var studioPromo: some View {
+        let header = HStack(spacing: 6) {
+            Text("More from RamterStudio".uppercased())
+                .font(Theme.sectionTitleFont)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            Button { promoDismissed = true } label: {
+                // As bright as the arrows beside the rows: on glass a fainter mark gets lost.
+                Image(systemName: "xmark")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18, height: 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Hide these apps")
+            .accessibilityLabel("Hide these apps")
+        }
+        let rows = VStack(spacing: 0) {
+            ForEach(Array(StudioPromo.apps.enumerated()), id: \.element.id) { index, app in
+                if index > 0 { settingsDivider }
+                promoRow(app)
+            }
+        }
+        return Group {
+            if style == .tiles {
+                // As in `settingsSection`: the title moves into the tile it names.
+                VStack(alignment: .leading, spacing: 0) {
+                    header.padding(.leading, 14).padding(.trailing, 10).padding(.top, 11).padding(.bottom, 2)
+                    rows
+                }
+                .modifier(SettingsGroupChrome())
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    header.padding(.leading, 2)
+                    rows.modifier(SettingsGroupChrome())
+                }
+            }
+        }
+    }
+
+    private func promoRow(_ app: StudioPromo.App) -> some View {
+        Button { open(app.url) } label: {
+            HStack(spacing: 11) {
+                PromoAppIcon(app: app, size: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(app.reason)
+                        .font(Theme.settingsLabelFont)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text("\(app.name) · \(app.pitch)")
+                        .font(Theme.metadataFont)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                externalArrow
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 50)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Open the \(app.name) page")
+        .accessibilityLabel("\(app.name): \(app.reason)")
     }
 
     private var appIdentity: some View {
