@@ -259,6 +259,12 @@ final class GeminiSignInInput: @unchecked Sendable {
         listener?(false)
     }
 
+    /// A sign-in is waiting for its code.
+    var isWaiting: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return writer != nil
+    }
+
     /// Hands a code, or a page address, to agy as one line. False when nothing is waiting or there is no code.
     @discardableResult
     func submit(_ code: String) -> Bool {
@@ -311,6 +317,20 @@ struct GeminiCLIUsageClient {
             timeout: timeout
         )
         return try JSONDecoder().decode(GeminiUsageReport.self, from: data).account(now: Date())
+    }
+
+    /// Lets agy renew the signed-in account's token; agy writes the renewed token to its Keychain item.
+    ///
+    /// `/usage` answers from the account's quota without a model turn, so it spends nothing, and agy signs in
+    /// silently from its Keychain item first. A browser is never opened: when the silent sign-in fails, so does
+    /// this, and the account needs a reconnect.
+    func renewSignIn() async throws {
+        guard let executableURL else { throw GeminiUsageError.cliMissing }
+        _ = try await run(
+            executableURL,
+            arguments: ["--print", "/usage", "--output-format", "json", "--print-timeout", "\(Int(timeout))s"],
+            timeout: timeout + 5
+        )
     }
 
     func login() async throws {

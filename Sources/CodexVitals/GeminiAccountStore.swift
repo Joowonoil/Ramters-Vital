@@ -99,6 +99,11 @@ struct GeminiCredential: Sendable {
             : String(decoding: encoded, as: UTF8.self))
     }
 
+    /// The access token is gone or about to go.
+    func isExpiring(now: Date = Date()) -> Bool {
+        expiry.map { $0.timeIntervalSince(now) < 60 } ?? false
+    }
+
     static func date(_ value: String) -> Date? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

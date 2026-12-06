@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.5/RamtersVital-1.12.5.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.6/RamtersVital-1.12.6.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -239,7 +239,7 @@ For Claude support on macOS, the app uses the official Claude Code CLI for inter
 - `https://api.anthropic.com/api/oauth/usage`
 - `https://platform.claude.com/v1/oauth/token`
 
-For experimental Gemini support, the app reads Antigravity's consumer credential from the Keychain, queries Google's quota endpoints directly, and refreshes expiring Google access tokens as needed. OAuth client metadata is resolved locally from the installed `agy` executable rather than bundled as a secret. Interactive login runs only after an explicit Add or Reconnect action; automatic usage refresh does not invoke `agy -p` or send a model prompt.
+For experimental Gemini support, the app reads Antigravity's consumer credential from the Keychain, queries Google's quota endpoints directly, and refreshes expiring Google access tokens as needed. OAuth client metadata is resolved locally from the installed `agy` executable rather than bundled as a secret. When the installed `agy` no longer exposes it, as with `agy` 1.5.24, the app lets `agy --print /usage` renew the signed-in account's expired token instead: a quota query with no model turn, run at most once per expired token, with the browser blocked. Interactive login runs only after an explicit Add or Reconnect action, and automatic usage refresh never sends a model prompt.
 
 - `https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist`
 - `https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`

@@ -162,6 +162,41 @@ final class GeminiAccountServiceTests: XCTestCase {
         XCTAssertEqual(result.accounts.first?.hasError, true)
     }
 
+    /// agy 1.5.24 no longer carries its OAuth client in a form the app can read, so the app cannot renew the
+    /// hourly token itself; agy renews the signed-in one and writes it to the Keychain.
+    func testExpiredSignedInTokenIsRenewedThroughAgyInsteadOfAskingForAReconnect() async throws {
+        let expired = try makeCredential("first@example.com", expiry: "2000-01-01T00:00:00Z")
+        let renewed = try makeCredential("first@example.com", access: "renewed-by-agy")
+        let calls = Counter()
+        let keychain = Reference<MemoryGeminiCredentials>()
+        let fixture = try fixture(client: ExpiryCheckingRemote(), active: expired, renewThroughAgy: {
+            calls.increment()
+            keychain.value?.setActive(renewed)
+        })
+        keychain.value = fixture.credentials
+        let result = await fixture.service.loadAccounts(previousAccounts: [], previousFetchedAt: nil)
+        let account = try XCTUnwrap(result.accounts.first)
+        XCTAssertNotEqual(account.providerStatus, "reloginRequired")
+        XCTAssertFalse(account.hasError)
+        XCTAssertEqual(calls.value, 1)
+        let profileID = try XCTUnwrap(account.providerProfileID)
+        XCTAssertEqual(try fixture.credentials.saved(profileID: profileID)?.accessToken, "renewed-by-agy")
+    }
+
+    func testAgyThatCannotRenewAsksForAReconnectAndIsNotRunAgainForTheSameToken() async throws {
+        let expired = try makeCredential("first@example.com", expiry: "2000-01-01T00:00:00Z")
+        let calls = Counter()
+        let fixture = try fixture(client: ExpiryCheckingRemote(), active: expired, renewThroughAgy: {
+            calls.increment()
+            throw GeminiUsageError.unavailable
+        })
+        let first = await fixture.service.loadAccounts(previousAccounts: [], previousFetchedAt: nil)
+        XCTAssertEqual(first.accounts.first?.providerStatus, "reloginRequired")
+        let second = await fixture.service.loadAccounts(previousAccounts: first.accounts, previousFetchedAt: Date())
+        XCTAssertEqual(second.accounts.first?.providerStatus, "reloginRequired")
+        XCTAssertEqual(calls.value, 1, "agy is run once for a token it could not renew")
+    }
+
     func testCachedResetRetainsItsOwnReferenceAcrossPartialRefreshes() async throws {
         let remote = StubGeminiRemote()
         let fixture = try fixture(client: remote)
@@ -251,23 +286,25 @@ final class GeminiAccountServiceTests: XCTestCase {
 
     private func fixture(
         client: any GeminiRemoteUsageProviding = StubGeminiRemote(),
+        active: GeminiCredential? = nil,
+        renewThroughAgy: @escaping @Sendable () async throws -> Void = { throw GeminiUsageError.unavailable },
         sessionsRunning: @escaping @Sendable () -> Bool = { false }
     ) throws -> Fixture {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("GeminiNativeTests-\(UUID())")
         let url = directory.appendingPathComponent("accounts.json")
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
-        let credentials = MemoryGeminiCredentials(try makeCredential("first@example.com"))
+        let credentials = MemoryGeminiCredentials(try active ?? makeCredential("first@example.com"))
         let service = GeminiAccountService(
             store: GeminiAccountStore(url: url), credentials: credentials, client: client,
-            login: {}, sessionsRunning: sessionsRunning
+            login: {}, renewThroughAgy: renewThroughAgy, sessionsRunning: sessionsRunning
         )
         return Fixture(url: url, credentials: credentials, service: service)
     }
 
-    private func makeCredential(_ email: String) throws -> GeminiCredential {
+    private func makeCredential(_ email: String, expiry: String = "2099-01-01T00:00:00Z", access: String = "fake-access") throws -> GeminiCredential {
         let object: [String: Any] = [
             "auth_method": "consumer", "id_token_email": email,
-            "token": ["access_token": "fake-access", "refresh_token": "fake-refresh", "expiry": "2099-01-01T00:00:00Z"],
+            "token": ["access_token": access, "refresh_token": "fake-refresh", "expiry": expiry],
         ]
         return try GeminiCredential(rawValue: String(decoding: JSONSerialization.data(withJSONObject: object), as: UTF8.self))
     }
@@ -298,6 +335,25 @@ private final class MemoryGeminiCredentials: GeminiCredentialStoring, @unchecked
     func saved(profileID: String) throws -> GeminiCredential? { lock.withLock { profiles[profileID] } }
     func save(_ credential: GeminiCredential, profileID: String) throws { lock.withLock { profiles[profileID] = credential } }
     func delete(profileID: String) throws { lock.withLock { _ = profiles.removeValue(forKey: profileID) } }
+}
+
+private final class Reference<Value: AnyObject>: @unchecked Sendable {
+    var value: Value?
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.withLock { count } }
+    func increment() { lock.withLock { count += 1 } }
+}
+
+/// Answers as Google does when the app cannot renew an expired token itself.
+private struct ExpiryCheckingRemote: GeminiRemoteUsageProviding {
+    func fetch(profile: GeminiProfile, credential: GeminiCredential) async throws -> GeminiRemoteResult {
+        if credential.isExpiring() { throw GeminiUsageError.reloginRequired }
+        return try await StubGeminiRemote().fetch(profile: profile, credential: credential)
+    }
 }
 
 private actor StubGeminiRemote: GeminiRemoteUsageProviding {

@@ -6,6 +6,7 @@ actor GeminiAccountService {
     private let credentials: any GeminiCredentialStoring
     private let client: any GeminiRemoteUsageProviding
     private let login: @Sendable () async throws -> Void
+    private let renewThroughAgy: @Sendable () async throws -> Void
     private let sessionsRunning: @Sendable () -> Bool
     private struct RetryDelay {
         let until: Date
@@ -14,18 +15,22 @@ actor GeminiAccountService {
 
     private var backoff: [String: RetryDelay] = [:]
     private var credentialGeneration = 0
+    /// The signed-in token agy last failed to renew, so that agy is not run again for it on every refresh.
+    private var unrenewableToken: String?
 
     init(
         store: GeminiAccountStore = GeminiAccountStore(),
         credentials: any GeminiCredentialStoring = GeminiCredentialStore(),
         client: any GeminiRemoteUsageProviding = GeminiRemoteUsageClient(),
         login: @escaping @Sendable () async throws -> Void = { try await GeminiCLIUsageClient().login() },
+        renewThroughAgy: @escaping @Sendable () async throws -> Void = { try await GeminiCLIUsageClient().renewSignIn() },
         sessionsRunning: @escaping @Sendable () -> Bool = { GeminiAccountService.hasRunningSessions() }
     ) {
         self.store = store
         self.credentials = credentials
         self.client = client
         self.login = login
+        self.renewThroughAgy = renewThroughAgy
         self.sessionsRunning = sessionsRunning
     }
 
@@ -80,9 +85,22 @@ actor GeminiAccountService {
             return cached(profile, previous: previous, fetchedAt: previousFetchedAt, now: now, active: isActive)
         }
         do {
-            guard let credential = isActive ? active : try credentials.saved(profileID: profile.id),
+            guard var credential = isActive ? active : try credentials.saved(profileID: profile.id),
                   credential.email == profile.email else { throw GeminiUsageError.reloginRequired }
-            let result = try await client.fetch(profile: profile, credential: credential)
+            let result: GeminiRemoteResult
+            do {
+                result = try await client.fetch(profile: profile, credential: credential)
+            } catch GeminiUsageError.reloginRequired where isActive && credential.refreshToken != nil {
+                // The app renews tokens with the OAuth client it finds inside agy, which agy 1.5.24 no longer
+                // carries in a form it can read. agy itself can still renew the signed-in account's token.
+                credential = try await renewedThroughAgy(credential, profile: profile)
+                do {
+                    result = try await client.fetch(profile: profile, credential: credential)
+                } catch GeminiUsageError.reloginRequired {
+                    unrenewableToken = credential.rawValue
+                    throw GeminiUsageError.reloginRequired
+                }
+            }
             guard generation == credentialGeneration else {
                 return cached(profile, previous: previous, fetchedAt: previousFetchedAt, now: Date(), active: false)
             }
@@ -123,6 +141,26 @@ actor GeminiAccountService {
             }
             return account
         }
+    }
+
+    /// Has agy renew the signed-in token, then reads the renewed one back from the Keychain.
+    private func renewedThroughAgy(_ credential: GeminiCredential, profile: GeminiProfile) async throws -> GeminiCredential {
+        guard credential.rawValue != unrenewableToken, !GeminiSignInInput.shared.isWaiting else {
+            throw GeminiUsageError.reloginRequired
+        }
+        do {
+            try await renewThroughAgy()
+        } catch {
+            unrenewableToken = credential.rawValue
+            throw GeminiUsageError.reloginRequired
+        }
+        guard let renewed = try credentials.active(), renewed.email == profile.email,
+              renewed.rawValue != credential.rawValue || !renewed.isExpiring() else {
+            unrenewableToken = credential.rawValue
+            throw GeminiUsageError.reloginRequired
+        }
+        try credentials.save(renewed, profileID: profile.id)
+        return renewed
     }
 
     @discardableResult

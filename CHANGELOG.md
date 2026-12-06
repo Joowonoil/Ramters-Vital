@@ -2,6 +2,10 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.12.6 - 2026-12-06
+
+- Gemini no longer asks for a reconnect an hour after signing in. Its access token lasts an hour, and the app renewed it with the OAuth client it found inside `agy`; `agy` 1.5.24 no longer carries that in a form the app can read, so every renewal failed. When the app cannot renew the signed-in account's token, it now lets `agy --print /usage` renew it, a quota query with no model turn, and reads the renewed token back from the Keychain. A reconnect is asked for only when `agy` cannot renew it either.
+
 ## 1.12.5 - 2026-12-06
 
 - Gemini Reconnect asks for Google's code in a window of its own. In 1.12.4 the code went into a card in the panel, but the panel closes as soon as the browser opens, so a reconnect had nowhere to take it. A small Gemini Sign-In window now appears under the menu bar icon and stays above the browser. Closing it stops the sign-in, and when a sign-in does not finish, Try Again starts it over.
