@@ -12,6 +12,9 @@ enum GeminiUsageError: LocalizedError {
     case profileMissing
     case switchFailed
     case rollbackFailed
+    case codeRejected
+    case signInTimedOut
+    case cliMissing
 
     var errorDescription: String? {
         switch self {
@@ -28,6 +31,9 @@ enum GeminiUsageError: LocalizedError {
         case .profileMissing: return "Gemini account profile is missing."
         case .switchFailed: return "Gemini account switch failed and the previous sign-in was restored."
         case .rollbackFailed: return "Gemini sign-in could not be restored. Sign in again with agy."
+        case .codeRejected: return "Google did not accept that code. Choose Reconnect to get a new one."
+        case .signInTimedOut: return "Gemini sign-in timed out. Choose Reconnect to try again."
+        case .cliMissing: return "Antigravity CLI (agy) is not installed."
         }
     }
 }
@@ -225,6 +231,50 @@ struct GeminiUsageReport: Decodable {
     }
 }
 
+/// The way into a running `agy acp --login` for the code Google shows after sign-in.
+///
+/// agy prints a sign-in link, opens it, and then waits on its input for the authorization code, or for the
+/// address of the page Google lands on. Without a way in it gave up at once ("no authorization code was
+/// entered") while the browser was still showing the code. The panel asks for the code and hands it over here.
+final class GeminiSignInInput: @unchecked Sendable {
+    static let shared = GeminiSignInInput()
+
+    private let lock = NSLock()
+    private var writer: FileHandle?
+    private var listener: (@Sendable (Bool) -> Void)?
+
+    /// Called with `true` when agy starts waiting for a code and `false` when it stops, from any thread.
+    func observe(_ listener: @escaping @Sendable (Bool) -> Void) {
+        lock.lock(); defer { lock.unlock() }
+        self.listener = listener
+    }
+
+    func attach(_ handle: FileHandle) {
+        lock.lock(); writer = handle; let listener = listener; lock.unlock()
+        listener?(true)
+    }
+
+    func detach() {
+        lock.lock(); writer = nil; let listener = listener; lock.unlock()
+        listener?(false)
+    }
+
+    /// Hands a code, or a page address, to agy as one line. False when nothing is waiting or there is no code.
+    @discardableResult
+    func submit(_ code: String) -> Bool {
+        let line = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty, !line.contains(where: \.isNewline) else { return false }
+        lock.lock(); defer { lock.unlock() }
+        guard let writer else { return false }
+        do {
+            try writer.write(contentsOf: Data((line + "\n").utf8))
+            return true
+        } catch {
+            return false
+        }
+    }
+}
+
 struct GeminiCLIUsageClient {
     var executableURL: URL? = Self.resolveExecutable()
     var timeout: TimeInterval = 20
@@ -264,7 +314,7 @@ struct GeminiCLIUsageClient {
     }
 
     func login() async throws {
-        guard let executableURL else { throw GeminiUsageError.unsupportedVersion }
+        guard let executableURL else { throw GeminiUsageError.cliMissing }
         let version = String(decoding: try await run(executableURL, arguments: ["--version"], timeout: 3), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard version.range(of: #"^v?[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil,
@@ -272,11 +322,23 @@ struct GeminiCLIUsageClient {
                 .compare("1.5.0", options: .numeric) != .orderedAscending else {
             throw GeminiUsageError.unsupportedVersion
         }
-        _ = try await run(executableURL, arguments: ["acp", "--login"], timeout: 600, allowsBrowser: true)
+        _ = try await run(
+            executableURL, arguments: ["acp", "--login"], timeout: 600, allowsBrowser: true, takesCode: true
+        )
+    }
+
+    /// What a failed sign-in printed, as an error of ours.
+    static func signInError(output: String) -> GeminiUsageError {
+        let text = output.lowercased()
+        if text.contains("invalid_grant") || text.contains("token exchange failed") || text.contains("auth code") {
+            return .codeRejected
+        }
+        return .unavailable
     }
 
     private func run(
-        _ executable: URL, arguments: [String], timeout: TimeInterval, allowsBrowser: Bool = false
+        _ executable: URL, arguments: [String], timeout: TimeInterval, allowsBrowser: Bool = false,
+        takesCode: Bool = false
     ) async throws -> Data {
         let files = FileManager.default
         let directory = files.temporaryDirectory.appendingPathComponent("CodexVitals-Gemini-\(UUID())")
@@ -310,15 +372,28 @@ struct GeminiCLIUsageClient {
             environment["BROWSER"] = directory.appendingPathComponent("browser").path
         }
         process.environment = environment
-        process.standardInput = FileHandle.nullDevice
+        // A sign-in waits on its input for the code; everything else must never wait on input.
+        let input = takesCode ? Pipe() : nil
+        process.standardInput = input ?? FileHandle.nullDevice
         process.standardOutput = output
         process.standardError = errors
         try process.run()
+        if let input {
+            GeminiSignInInput.shared.attach(input.fileHandleForWriting)
+        }
+        defer {
+            if let input {
+                GeminiSignInInput.shared.detach()
+                try? input.fileHandleForWriting.close()
+            }
+        }
         let deadline = Date().addingTimeInterval(timeout)
         do {
             while process.isRunning {
                 try Task.checkCancellation()
-                guard Date() < deadline else { throw GeminiUsageError.timedOut }
+                guard Date() < deadline else {
+                    throw takesCode ? GeminiUsageError.signInTimedOut : GeminiUsageError.timedOut
+                }
                 for url in [outputURL, errorURL] {
                     let size = (try files.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
                     guard size <= 1_048_576 else { throw GeminiUsageError.unavailable }
@@ -331,7 +406,12 @@ struct GeminiCLIUsageClient {
             if process.isRunning { Darwin.kill(process.processIdentifier, SIGKILL) }
             throw error
         }
-        guard process.terminationStatus == 0 else { throw GeminiUsageError.unavailable }
+        guard process.terminationStatus == 0 else {
+            guard takesCode else { throw GeminiUsageError.unavailable }
+            let printed = [outputURL, errorURL].compactMap { try? Data(contentsOf: $0) }
+                .map { String(decoding: $0.prefix(65_536), as: UTF8.self) }.joined(separator: "\n")
+            throw Self.signInError(output: printed)
+        }
         let data = try Data(contentsOf: outputURL)
         guard data.count <= 1_048_576 else { throw GeminiUsageError.unavailable }
         return data

@@ -5,6 +5,8 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var viewModel: UsageViewModel
     @ObservedObject var appUpdater: AppUpdater
+    /// Returns to the account list, where an account being added shows its progress and can be cancelled.
+    var showAccounts: () -> Void = {}
     @StateObject private var launchAtLogin = LaunchAtLoginModel()
     @Environment(\.panelStyle) private var style
 
@@ -492,29 +494,70 @@ struct SettingsView: View {
             ForEach(AccountProvider.allCases, id: \.self) { provider in
                 if provider != .codex { settingsDivider }
                 settingsRow {
-                    Toggle(isOn: Binding(
-                        get: { viewModel.tracking.enabled.contains(provider) },
-                        set: { viewModel.setTracking($0, for: provider) }
-                    )) {
-                        Label {
-                            HStack(spacing: 6) {
-                                Text(provider.groupName)
-                                if provider == .gemini {
-                                    Text("Experimental")
-                                        .font(Theme.metadataFont)
-                                        .foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        // The switch stays beside the name, where every other switch in Settings is.
+                        Toggle(isOn: Binding(
+                            get: { viewModel.tracking.enabled.contains(provider) },
+                            set: { viewModel.setTracking($0, for: provider) }
+                        )) {
+                            Label {
+                                HStack(spacing: 6) {
+                                    Text(provider.groupName)
+                                    if provider == .gemini {
+                                        Text("Experimental")
+                                            .font(Theme.metadataFont)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
+                            } icon: {
+                                ProviderIconView(provider: provider, usesProviderColor: true)
                             }
-                        } icon: {
-                            ProviderIconView(provider: provider, usesProviderColor: true)
                         }
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .tint(Theme.brandAccent)
+                        .help("Track usage for \(provider.groupName) without changing its saved accounts.")
+                        Spacer(minLength: 8)
+                        addAccountControl(for: provider)
                     }
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .tint(Theme.brandAccent)
-                    .help("Track usage for \(provider.groupName) without changing its saved accounts.")
                 }
             }
+        }
+        .onAppear { viewModel.refreshSignInTools() }
+    }
+
+    /// Adds an account from Settings, or points to the tool the provider signs in through when it is missing.
+    @ViewBuilder
+    private func addAccountControl(for provider: AccountProvider) -> some View {
+        let state = viewModel.addAccountState(for: provider)
+        switch state {
+        case .adding:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini)
+                Text("Adding…")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+        case let .needsInstall(url):
+            let tool = ProviderSignInTool.name(for: provider) ?? provider.groupName
+            Button { open(url) } label: {
+                HStack(spacing: 4) {
+                    Text("Install \(tool)")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    externalArrow
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("\(provider.groupName) accounts sign in through \(tool). Opens its install guide.")
+        case .ready, .busy, .trackingOff:
+            SettingsAddAccountButton(isEnabled: state == .ready) {
+                if viewModel.startAddingAccount(provider) { showAccounts() }
+            }
+            .help(state == .trackingOff
+                ? "Turn on \(provider.groupName) to add an account."
+                : "Add a \(provider.groupName) account")
         }
     }
 
@@ -769,6 +812,38 @@ struct SettingsView: View {
         Image(systemName: "arrow.up.right")
             .font(.system(size: 10.5, weight: .semibold))
             .foregroundStyle(.secondary)
+    }
+}
+
+/// The Add Account button of a tracking row: a quiet button, as Settings asks for nothing until it is pressed.
+/// Classic uses the system's; on glass the system's buttons wash out, so the capsule is drawn here with the
+/// label colour every Settings row uses.
+private struct SettingsAddAccountButton: View {
+    let isEnabled: Bool
+    let action: () -> Void
+    @Environment(\.panelStyle) private var style
+
+    var body: some View {
+        if style == .classic {
+            Button("Add Account", action: action)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(!isEnabled)
+        } else {
+            Button(action: action) {
+                Text("Add Account")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 11)
+                    .frame(height: 22)
+                    .background(Color.primary.opacity(0.08), in: Capsule())
+                    .overlay { Capsule().strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.6) }
+                    .opacity(isEnabled ? 1 : 0.45)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
+        }
     }
 }
 

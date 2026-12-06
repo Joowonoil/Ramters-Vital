@@ -51,14 +51,22 @@ struct ContentView: View {
                 HeaderRule()
 
                 if isShowingSettings {
-                    SettingsView(viewModel: viewModel, appUpdater: appUpdater)
-                        .frame(maxWidth: .infinity, maxHeight: Self.listMaxHeight())
+                    SettingsView(viewModel: viewModel, appUpdater: appUpdater) {
+                        isShowingSettings = false
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: Self.listMaxHeight())
                 } else {
                     if viewModel.isLoading && viewModel.accounts.isEmpty && !viewModel.tracking.enabled.isEmpty {
                         SkeletonView().modifier(LooseTile())
                     } else if !viewModel.hasAnyAccount {
+                        if viewModel.geminiAwaitsCode {
+                            GeminiCodeEntry(vm: viewModel)
+                        }
                         emptyState.modifier(LooseTile())
                     } else {
+                        if viewModel.geminiAwaitsCode {
+                            GeminiCodeEntry(vm: viewModel)
+                        }
                         if viewModel.showsMenuBarUsageHint {
                             MenuBarUsageHint(
                                 symbol: viewModel.menuBarSymbol,
@@ -85,6 +93,7 @@ struct ContentView: View {
                         .frame(
                             maxHeight: Self.listMaxHeight()
                                 - (viewModel.showsMenuBarUsageHint ? MenuBarUsageHint.height : 0)
+                                - (viewModel.geminiAwaitsCode ? GeminiCodeEntry.height : 0)
                         )
                     }
                 }
@@ -841,6 +850,168 @@ struct MenuBarUsageHint: View {
         // A tile follows the header's gap and leaves one of its own below.
         .padding(.top, style == .tiles ? 0 : 7)
         .padding(.bottom, style == .tiles ? PanelStyle.tileGap : 0)
+    }
+}
+
+// MARK: - Gemini sign-in
+
+/// Where the code Google shows after a Gemini sign-in goes.
+///
+/// agy waits for it after opening the sign-in page. The panel usually closes while the browser is in front,
+/// so this stays until agy stops waiting: the code is pasted when the panel is opened again.
+struct GeminiCodeEntry: View {
+    @ObservedObject var vm: UsageViewModel
+    @Environment(\.panelStyle) private var style
+    @State private var code = ""
+
+    /// Card plus the gap above it.
+    static let height: CGFloat = 90
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                ProviderIconView(provider: .gemini, usesProviderColor: true)
+                    .frame(width: 14, height: 14)
+                Text("Finish signing in to Gemini")
+                    .font(.system(size: 11.5, weight: .semibold))
+                Spacer(minLength: 8)
+                Button("Cancel") { vm.cancelRelogin() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .help("Stop signing in to Gemini")
+            }
+            Text("After you sign in, Google shows a code. Paste it here, or the address of that page.")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.9)
+                .padding(.top, 3)
+            HStack(spacing: 8) {
+                if vm.geminiCodeSent {
+                    ProgressView().controlSize(.small)
+                    Text("Checking the code…")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                } else {
+                    CodeTextField("Code or page address", text: $code, onSubmit: send)
+                        .padding(.horizontal, 8)
+                        .frame(height: 24)
+                        .background(
+                            Color.primary.opacity(style == .classic ? 0.05 : 0.08),
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.6)
+                        }
+                    connectButton
+                }
+            }
+            .frame(height: 24)
+            .padding(.top, 8)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .modifier(HintChrome())
+        .padding(.horizontal, 8)
+        // A tile follows the header's gap and leaves one of its own below.
+        .padding(.top, style == .tiles ? 0 : 7)
+        .padding(.bottom, style == .tiles ? PanelStyle.tileGap : 0)
+    }
+
+    private var isEmpty: Bool { code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    @ViewBuilder
+    private var connectButton: some View {
+        if style == .classic {
+            Button("Connect", action: send)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .tint(Theme.brandAccent)
+                .disabled(isEmpty)
+        } else {
+            // On glass the system's prominent button washes out, so the capsule is drawn here.
+            Button(action: send) {
+                Text("Connect")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 11)
+                    .frame(height: 22)
+                    .background(Theme.brandAccent.opacity(isEmpty ? 0.45 : 1), in: Capsule())
+                    .overlay { Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.6) }
+            }
+            .buttonStyle(.plain)
+            .disabled(isEmpty)
+        }
+    }
+
+    private func send() {
+        guard !isEmpty, vm.submitGeminiCode(code) else { return }
+        code = ""
+    }
+}
+
+/// A one-line field that hands its text over on Return.
+struct CodeTextField: NSViewRepresentable {
+    let placeholder: String
+    @Binding var text: String
+    let onSubmit: () -> Void
+
+    init(_ placeholder: String, text: Binding<String>, onSubmit: @escaping () -> Void) {
+        self.placeholder = placeholder
+        self._text = text
+        self.onSubmit = onSubmit
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, onSubmit: onSubmit)
+    }
+
+    func makeNSView(context: Context) -> ShortcutTextField {
+        let field = ShortcutTextField()
+        field.delegate = context.coordinator
+        field.placeholderString = placeholder
+        field.font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.lineBreakMode = .byTruncatingTail
+        field.cell?.usesSingleLineMode = true
+        field.cell?.wraps = false
+        field.cell?.isScrollable = true
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return field
+    }
+
+    func updateNSView(_ nsView: ShortcutTextField, context: Context) {
+        if nsView.stringValue != text {
+            nsView.stringValue = text
+        }
+        context.coordinator.onSubmit = onSubmit
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        @Binding var text: String
+        var onSubmit: () -> Void
+
+        init(text: Binding<String>, onSubmit: @escaping () -> Void) {
+            self._text = text
+            self.onSubmit = onSubmit
+        }
+
+        func controlTextDidChange(_ obj: Notification) {
+            guard let field = obj.object as? NSTextField else { return }
+            text = field.stringValue
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard selector == #selector(NSResponder.insertNewline(_:)) else { return false }
+            onSubmit()
+            return true
+        }
     }
 }
 

@@ -2,6 +2,12 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.12.4 - 2026-12-06
+
+- Gemini Reconnect and Add Gemini Account finish again. After the Google sign-in, agy waits for the code Google shows, and the app gave it nowhere to go, so the sign-in stopped at once. A card at the top of the panel now takes the code, or the address of the page Google leaves you on, and finishes the sign-in. A code Google refuses and a sign-in left waiting too long each say so.
+- Settings → Usage Tracking has an Add Account button beside each provider's switch. It starts the same sign-in as the account-add menu in the header and returns to the account list. When Claude Code or agy is not installed, the row links to its install guide instead.
+- Adding a Gemini account without agy installed now says that it is not installed, rather than asking for an update.
+
 ## 1.12.3 - 2026-12-05
 
 - Settings ends with two other apps from RamterStudio, MenuPiP and LumiMax, each with a line on what it does for someone who keeps an eye on coding agents. A click opens the app's page on the website; nothing is sent before that, and the links carry no tag. The ✕ beside the title hides the list for good.

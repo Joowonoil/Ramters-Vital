@@ -105,6 +105,7 @@ final class UsageViewModel: ObservableObject {
 
     init(resetNotificationService: any UsageResetNotifying = UsageResetNotificationService()) {
         self.resetNotificationService = resetNotificationService
+        observeGeminiSignIn()
         if UserDefaults.standard.object(forKey: "groupByWorkspace") != nil {
             groupByWorkspace = UserDefaults.standard.bool(forKey: "groupByWorkspace")
         }
@@ -591,11 +592,47 @@ final class UsageViewModel: ObservableObject {
         return activeCodexProfileKey == profileKey
     }
 
+    // MARK: - Gemini sign-in
+
+    /// agy is waiting for the code Google shows after sign-in.
+    @Published var geminiAwaitsCode = false
+    /// Providers whose sign-in tool is on this Mac. Looked up again whenever Settings opens.
+    @Published private(set) var installedSignInTools: Set<AccountProvider> = Set(
+        AccountProvider.allCases.filter(ProviderSignInTool.isInstalled)
+    )
+    var signInToolProbe: (AccountProvider) -> Bool = ProviderSignInTool.isInstalled
+    /// A code was handed over and agy is checking it.
+    @Published private(set) var geminiCodeSent = false
+
+    private func observeGeminiSignIn() {
+        GeminiSignInInput.shared.observe { [weak self] waiting in
+            Task { @MainActor in
+                self?.geminiAwaitsCode = waiting
+                self?.geminiCodeSent = false
+            }
+        }
+    }
+
+    #if DEBUG
+    func showGeminiCodeEntryForPreview(sent: Bool) {
+        geminiAwaitsCode = true
+        geminiCodeSent = sent
+    }
+    #endif
+
+    /// Hands what the user pasted to agy. False when it could not be handed over.
+    @discardableResult
+    func submitGeminiCode(_ code: String) -> Bool {
+        guard GeminiSignInInput.shared.submit(code) else { return false }
+        geminiCodeSent = true
+        return true
+    }
+
     // MARK: - Menu Bar Usage
 
     /// One line in the panel that points at the menu bar bars, until it is used or dismissed.
     var showsMenuBarUsageHint: Bool {
-        !menuBarUsage.isEnabled && !menuBarUsageHintDismissed && hasAnyAccount
+        !menuBarUsage.isEnabled && !menuBarUsageHintDismissed && hasAnyAccount && !geminiAwaitsCode
     }
 
     func dismissMenuBarUsageHint() {
@@ -638,6 +675,33 @@ final class UsageViewModel: ObservableObject {
 
     func addAccount() {
         addCodexAccount()
+    }
+
+    func refreshSignInTools() {
+        let installed = Set(AccountProvider.allCases.filter(signInToolProbe))
+        if installed != installedSignInTools { installedSignInTools = installed }
+    }
+
+    func addAccountState(for provider: AccountProvider) -> AddAccountState {
+        AddAccountState.resolve(
+            provider: provider,
+            isTracked: tracking.enabled.contains(provider),
+            hasPendingAction: hasPendingAccountAction,
+            addingProvider: addingAccountProvider,
+            toolInstalled: installedSignInTools.contains(provider)
+        )
+    }
+
+    /// Starts adding an account from Settings. True when it started; it does not while another account action runs.
+    @discardableResult
+    func startAddingAccount(_ provider: AccountProvider) -> Bool {
+        guard addAccountState(for: provider) == .ready else { return false }
+        switch provider {
+        case .codex: addCodexAccount()
+        case .claude: addClaudeAccount()
+        case .gemini: addGeminiAccount()
+        }
+        return isAddingAccount && addingAccountProvider == provider
     }
 
     func addCodexAccount() {

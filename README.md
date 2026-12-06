@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.3/RamtersVital-1.12.3.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.4/RamtersVital-1.12.4.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -80,7 +80,7 @@
 - **Panel Styles on macOS 26 and later** — Classic, Sheet, Cards, Lens, Smoke, Crystal, Liquid, and Tiles: the opaque look or seven ways of drawing the panel on glass, switched instantly from Settings
 - **Usage Pace on macOS** — Click an account row for a small chart of each limit, its recent rate of use, and whether it will run out before the reset; estimated from readings kept on your Mac
 - **Low Usage Alerts on macOS** — An optional notification when an account signed in on this Mac drops below 20% or 5% after an automatic refresh
-- **Settings Panel** — Manage Launch at Login, usage refresh, reset notifications, low usage alerts, and application updates inside the menu bar popover. At its foot, two other apps from RamterStudio are listed; a click opens their page, and the list can be closed for good
+- **Settings Panel** — Manage Launch at Login, usage refresh, reset notifications, low usage alerts, and application updates inside the menu bar popover, and add a GPT, Claude, or Gemini account beside each provider's tracking switch. At its foot, two other apps from RamterStudio are listed; a click opens their page, and the list can be closed for good
 - **Signed Automatic Updates** — Sparkle on macOS and WinSparkle on direct Windows builds verify EdDSA signatures before installation
 - **Network-Friendly Refresh** — Automatic usage refresh defaults to 10 minutes, Claude requests use a 15-minute minimum and honor Anthropic backoff, and metadata is cached
 - **Usage or Manual Ordering** — Keep the usage-based recommendation order or drag rows into a persistent manual order, independently within each provider
@@ -159,9 +159,9 @@ The glass styles show what is behind the panel, so they look different over diff
 
 Download the latest `.pkg` from [Releases](../../releases), double-click to run the installer, and Ramter's Vital will be installed to `/Applications`.
 
-To add a Claude account, open Ramter's Vital, choose the account-add button, and select **Add Claude Account**. The app starts the official `claude auth login` browser flow, then stores that account's saved credential in its own macOS Keychain service. Switching remains a manual action; Ramter's Vital does not automatically rotate accounts.
+To add a Claude account, open Ramter's Vital, choose the account-add button, and select **Add Claude Account**, or choose **Add Account** beside Claude in Settings → Usage Tracking. Claude Code must be installed; when it is not, that row links to its install guide instead. The app starts the official `claude auth login` browser flow, then stores that account's saved credential in its own macOS Keychain service. Switching remains a manual action; Ramter's Vital does not automatically rotate accounts.
 
-For experimental Gemini support, the app imports the currently signed-in consumer `agy` account. **Add Gemini Account** and Reconnect start the installed CLI's `agy acp --login` browser flow. Close running `agy` sessions and Antigravity before adding, reconnecting, or switching Gemini accounts; Ramter's Vital refuses these changes rather than terminating your work. Gemini's tracking toggle is in Settings. An unavailable reset time is shown as `--` rather than being guessed. A second real-account login and switch still need broader field validation; this integration is best effort.
+For experimental Gemini support, the app imports the currently signed-in consumer `agy` account. **Add Gemini Account** and Reconnect start the installed CLI's `agy acp --login` flow. After you sign in with Google in the browser, Google shows a code: paste it, or the address of that page, into the card at the top of the panel. Close running `agy` sessions and Antigravity before adding, reconnecting, or switching Gemini accounts; Ramter's Vital refuses these changes rather than terminating your work. Gemini's tracking toggle is in Settings. An unavailable reset time is shown as `--` rather than being guessed. A second real-account login and switch still need broader field validation; this integration is best effort.
 
 ### Windows
 

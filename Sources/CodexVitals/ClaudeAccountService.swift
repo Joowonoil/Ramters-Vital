@@ -732,6 +732,11 @@ actor ClaudeAccountService {
     }
 
     private func resolvedClaudeExecutableURL() -> URL? {
+        Self.resolveClaudeExecutable(fileManager: fileManager)
+    }
+
+    /// Where Claude Code is installed, found by looking for the file; nothing is run.
+    static func resolveClaudeExecutable(fileManager: FileManager = .default) -> URL? {
         let home = fileManager.homeDirectoryForCurrentUser
         var candidates = [
             URL(fileURLWithPath: "/opt/homebrew/bin/claude"),
