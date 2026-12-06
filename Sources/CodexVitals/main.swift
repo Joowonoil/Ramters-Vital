@@ -9,6 +9,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarUsageController: MenuBarUsageController?
     private var presenter: PanelPresenter?
     private var styleObservation: AnyCancellable?
+    private var geminiSignInWindow: GeminiSignInWindowController?
     private let viewModel = UsageViewModel()
     private let authMirrorService = CodexAuthMirrorService()
     private let githubStarPrompt = GitHubStarPromptModel()
@@ -23,6 +24,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         appUpdater = AppUpdater()
         setupStatusItem()
         setupPanel()
+        geminiSignInWindow = GeminiSignInWindowController(viewModel: viewModel) { [weak self] in
+            self?.statusItemFrame()
+        }
         viewModel.refresh()
     }
 
@@ -40,6 +44,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarUsageController = MenuBarUsageController(button: button, viewModel: viewModel)
         button.action = #selector(togglePopover(_:))
         button.target = self
+    }
+
+    /// The menu bar icon on the screen, for windows that hang from it.
+    private func statusItemFrame() -> (rect: NSRect, screen: NSScreen)? {
+        guard let button = statusItem.button, let window = button.window,
+              let screen = window.screen ?? NSScreen.main else { return nil }
+        return (window.convertToScreen(button.convert(button.bounds, to: nil)), screen)
     }
 
     // MARK: - Panel

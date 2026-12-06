@@ -31,8 +31,8 @@ enum GeminiUsageError: LocalizedError {
         case .profileMissing: return "Gemini account profile is missing."
         case .switchFailed: return "Gemini account switch failed and the previous sign-in was restored."
         case .rollbackFailed: return "Gemini sign-in could not be restored. Sign in again with agy."
-        case .codeRejected: return "Google did not accept that code. Choose Reconnect to get a new one."
-        case .signInTimedOut: return "Gemini sign-in timed out. Choose Reconnect to try again."
+        case .codeRejected: return "Google did not accept that code. Try again to get a new one."
+        case .signInTimedOut: return "Gemini sign-in timed out. Try again when you are ready."
         case .cliMissing: return "Antigravity CLI (agy) is not installed."
         }
     }

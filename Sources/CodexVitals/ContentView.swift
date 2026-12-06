@@ -59,14 +59,8 @@ struct ContentView: View {
                     if viewModel.isLoading && viewModel.accounts.isEmpty && !viewModel.tracking.enabled.isEmpty {
                         SkeletonView().modifier(LooseTile())
                     } else if !viewModel.hasAnyAccount {
-                        if viewModel.geminiAwaitsCode {
-                            GeminiCodeEntry(vm: viewModel)
-                        }
                         emptyState.modifier(LooseTile())
                     } else {
-                        if viewModel.geminiAwaitsCode {
-                            GeminiCodeEntry(vm: viewModel)
-                        }
                         if viewModel.showsMenuBarUsageHint {
                             MenuBarUsageHint(
                                 symbol: viewModel.menuBarSymbol,
@@ -93,7 +87,6 @@ struct ContentView: View {
                         .frame(
                             maxHeight: Self.listMaxHeight()
                                 - (viewModel.showsMenuBarUsageHint ? MenuBarUsageHint.height : 0)
-                                - (viewModel.geminiAwaitsCode ? GeminiCodeEntry.height : 0)
                         )
                     }
                 }
@@ -739,6 +732,31 @@ struct SearchTextField: NSViewRepresentable {
 }
 
 final class ShortcutTextField: NSTextField {
+    /// The app has no Edit menu, so ⌘V, ⌘C, ⌘X and ⌘A would reach nothing. The field being edited answers them.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard let editor = currentEditor(), window?.firstResponder === editor,
+              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command else {
+            return super.performKeyEquivalent(with: event)
+        }
+        switch Self.editingKey(event) {
+        case "v": editor.paste(nil)
+        case "c": editor.copy(nil)
+        case "x": editor.cut(nil)
+        case "a": editor.selectAll(nil)
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
+    }
+
+    /// The letter of an editing shortcut. With a Korean or other non-Latin input source the event can carry the
+    /// source's own letter, so the key's position on a US keyboard decides then.
+    static func editingKey(_ event: NSEvent) -> String? {
+        if let typed = event.charactersIgnoringModifiers?.lowercased(), typed.count == 1, typed.first?.isASCII == true {
+            return typed
+        }
+        return [9: "v", 8: "c", 7: "x", 0: "a"][event.keyCode]
+    }
+
     override func keyDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags.contains(.control),
@@ -859,100 +877,6 @@ struct MenuBarUsageHint: View {
 ///
 /// agy waits for it after opening the sign-in page. The panel usually closes while the browser is in front,
 /// so this stays until agy stops waiting: the code is pasted when the panel is opened again.
-struct GeminiCodeEntry: View {
-    @ObservedObject var vm: UsageViewModel
-    @Environment(\.panelStyle) private var style
-    @State private var code = ""
-
-    /// Card plus the gap above it.
-    static let height: CGFloat = 90
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 7) {
-                ProviderIconView(provider: .gemini, usesProviderColor: true)
-                    .frame(width: 14, height: 14)
-                Text("Finish signing in to Gemini")
-                    .font(.system(size: 11.5, weight: .semibold))
-                Spacer(minLength: 8)
-                Button("Cancel") { vm.cancelRelogin() }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .help("Stop signing in to Gemini")
-            }
-            Text("After you sign in, Google shows a code. Paste it here, or the address of that page.")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.9)
-                .padding(.top, 3)
-            HStack(spacing: 8) {
-                if vm.geminiCodeSent {
-                    ProgressView().controlSize(.small)
-                    Text("Checking the code…")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                } else {
-                    CodeTextField("Code or page address", text: $code, onSubmit: send)
-                        .padding(.horizontal, 8)
-                        .frame(height: 24)
-                        .background(
-                            Color.primary.opacity(style == .classic ? 0.05 : 0.08),
-                            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.6)
-                        }
-                    connectButton
-                }
-            }
-            .frame(height: 24)
-            .padding(.top, 8)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .modifier(HintChrome())
-        .padding(.horizontal, 8)
-        // A tile follows the header's gap and leaves one of its own below.
-        .padding(.top, style == .tiles ? 0 : 7)
-        .padding(.bottom, style == .tiles ? PanelStyle.tileGap : 0)
-    }
-
-    private var isEmpty: Bool { code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    @ViewBuilder
-    private var connectButton: some View {
-        if style == .classic {
-            Button("Connect", action: send)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .tint(Theme.brandAccent)
-                .disabled(isEmpty)
-        } else {
-            // On glass the system's prominent button washes out, so the capsule is drawn here.
-            Button(action: send) {
-                Text("Connect")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 11)
-                    .frame(height: 22)
-                    .background(Theme.brandAccent.opacity(isEmpty ? 0.45 : 1), in: Capsule())
-                    .overlay { Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.6) }
-            }
-            .buttonStyle(.plain)
-            .disabled(isEmpty)
-        }
-    }
-
-    private func send() {
-        guard !isEmpty, vm.submitGeminiCode(code) else { return }
-        code = ""
-    }
-}
-
 /// A one-line field that hands its text over on Return.
 struct CodeTextField: NSViewRepresentable {
     let placeholder: String

@@ -594,45 +594,66 @@ final class UsageViewModel: ObservableObject {
 
     // MARK: - Gemini sign-in
 
-    /// agy is waiting for the code Google shows after sign-in.
-    @Published var geminiAwaitsCode = false
+    /// A Gemini sign-in that needs Google's code. Anything but idle shows the sign-in window.
+    @Published private(set) var geminiSignIn: GeminiSignInPhase = .idle
+    /// Starts the last Gemini sign-in again: the same reconnect, or another add.
+    private var geminiRetry: (() -> Void)?
     /// Providers whose sign-in tool is on this Mac. Looked up again whenever Settings opens.
     @Published private(set) var installedSignInTools: Set<AccountProvider> = Set(
         AccountProvider.allCases.filter(ProviderSignInTool.isInstalled)
     )
     var signInToolProbe: (AccountProvider) -> Bool = ProviderSignInTool.isInstalled
-    /// A code was handed over and agy is checking it.
-    @Published private(set) var geminiCodeSent = false
 
     private func observeGeminiSignIn() {
         GeminiSignInInput.shared.observe { [weak self] waiting in
-            Task { @MainActor in
-                self?.geminiAwaitsCode = waiting
-                self?.geminiCodeSent = false
-            }
+            // How it ended is told by the sign-in itself, with its outcome.
+            guard waiting else { return }
+            Task { @MainActor in self?.geminiSignIn = .awaitingCode }
         }
     }
 
     #if DEBUG
-    func showGeminiCodeEntryForPreview(sent: Bool) {
-        geminiAwaitsCode = true
-        geminiCodeSent = sent
+    func showGeminiSignInForPreview(_ phase: GeminiSignInPhase) {
+        geminiSignIn = phase
     }
     #endif
 
     /// Hands what the user pasted to agy. False when it could not be handed over.
     @discardableResult
     func submitGeminiCode(_ code: String) -> Bool {
-        guard GeminiSignInInput.shared.submit(code) else { return false }
-        geminiCodeSent = true
+        guard geminiSignIn == .awaitingCode, GeminiSignInInput.shared.submit(code) else { return false }
+        geminiSignIn = .checking
         return true
+    }
+
+    /// A Gemini sign-in started here has ended. Only one that reached the code step shows its outcome in the
+    /// window; one that failed earlier, such as with agy sessions still open, reports in the panel as before.
+    func finishGeminiSignIn(error: Error?) {
+        guard geminiSignIn.isInProgress else { return }
+        geminiSignIn = error.map { .failed($0.localizedDescription) } ?? .connected
+    }
+
+    /// From the window of a sign-in that did not finish: the same sign-in again.
+    func retryGeminiSignIn() {
+        let retry = geminiRetry
+        geminiSignIn = .idle
+        retry?()
+    }
+
+    /// Closes the sign-in window. A sign-in still going is stopped.
+    func dismissGeminiSignIn() {
+        if geminiSignIn.isInProgress {
+            cancelRelogin()
+        } else {
+            geminiSignIn = .idle
+        }
     }
 
     // MARK: - Menu Bar Usage
 
     /// One line in the panel that points at the menu bar bars, until it is used or dismissed.
     var showsMenuBarUsageHint: Bool {
-        !menuBarUsage.isEnabled && !menuBarUsageHintDismissed && hasAnyAccount && !geminiAwaitsCode
+        !menuBarUsage.isEnabled && !menuBarUsageHintDismissed && hasAnyAccount
     }
 
     func dismissMenuBarUsageHint() {
@@ -771,13 +792,18 @@ final class UsageViewModel: ObservableObject {
         isAddingAccount = true
         addingAccountProvider = .gemini
         accountActionError = nil
+        geminiRetry = { [weak self] in self?.addGeminiAccount() }
         reloginTask = Task {
             do {
                 _ = try await geminiService.addAccount()
                 guard !Task.isCancelled else { return }
+                finishGeminiSignIn(error: nil)
             } catch is CancellationError {
                 return
-            } catch { accountActionError = error.localizedDescription }
+            } catch {
+                accountActionError = error.localizedDescription
+                finishGeminiSignIn(error: error)
+            }
             isAddingAccount = false
             addingAccountProvider = nil
             reloginTask = nil
@@ -791,6 +817,7 @@ final class UsageViewModel: ObservableObject {
         pendingDebouncedRefreshTask = nil
         reloggingAccountID = account.id
         accountActionError = nil
+        if account.isGeminiAccount { geminiRetry = { [weak self] in self?.relogin(account) } }
 
         reloginTask = Task {
             do {
@@ -808,6 +835,7 @@ final class UsageViewModel: ObservableObject {
                 if account.accountProvider == .codex {
                     codexLoginStatus = CodexLoginStatusStore.load()
                 }
+                if account.isGeminiAccount { finishGeminiSignIn(error: nil) }
                 reloggingAccountID = nil
                 reloginTask = nil
                 if account.isClaudeAccount || account.isGeminiAccount {
@@ -823,6 +851,7 @@ final class UsageViewModel: ObservableObject {
                 reloggingAccountID = nil
                 reloginTask = nil
                 accountActionError = error.localizedDescription
+                if account.isGeminiAccount { finishGeminiSignIn(error: error) }
             }
         }
     }
@@ -835,6 +864,7 @@ final class UsageViewModel: ObservableObject {
         isAddingAccount = false
         addingAccountProvider = nil
         accountActionError = nil
+        geminiSignIn = .idle
     }
 
     func setAlias(_ alias: String?, for account: Account) {

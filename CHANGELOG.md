@@ -2,6 +2,11 @@
 
 All notable changes to Ramter's Vital (formerly Codex Vitals) will be documented here.
 
+## 1.12.5 - 2026-12-06
+
+- Gemini Reconnect asks for Google's code in a window of its own. In 1.12.4 the code went into a card in the panel, but the panel closes as soon as the browser opens, so a reconnect had nowhere to take it. A small Gemini Sign-In window now appears under the menu bar icon and stays above the browser. Closing it stops the sign-in, and when a sign-in does not finish, Try Again starts it over.
+- ⌘V, ⌘C, ⌘X, and ⌘A work in the app's text fields, also with a Korean input source.
+
 ## 1.12.4 - 2026-12-06
 
 - Gemini Reconnect and Add Gemini Account finish again. After the Google sign-in, agy waits for the code Google shows, and the app gave it nowhere to go, so the sign-in stopped at once. A card at the top of the panel now takes the code, or the address of the page Google leaves you on, and finishes the sign-in. A code Google refuses and a sign-in left waiting too long each say so.

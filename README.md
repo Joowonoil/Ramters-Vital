@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.4/RamtersVital-1.12.4.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.5/RamtersVital-1.12.5.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
 </p>
@@ -161,7 +161,7 @@ Download the latest `.pkg` from [Releases](../../releases), double-click to run 
 
 To add a Claude account, open Ramter's Vital, choose the account-add button, and select **Add Claude Account**, or choose **Add Account** beside Claude in Settings → Usage Tracking. Claude Code must be installed; when it is not, that row links to its install guide instead. The app starts the official `claude auth login` browser flow, then stores that account's saved credential in its own macOS Keychain service. Switching remains a manual action; Ramter's Vital does not automatically rotate accounts.
 
-For experimental Gemini support, the app imports the currently signed-in consumer `agy` account. **Add Gemini Account** and Reconnect start the installed CLI's `agy acp --login` flow. After you sign in with Google in the browser, Google shows a code: paste it, or the address of that page, into the card at the top of the panel. Close running `agy` sessions and Antigravity before adding, reconnecting, or switching Gemini accounts; Ramter's Vital refuses these changes rather than terminating your work. Gemini's tracking toggle is in Settings. An unavailable reset time is shown as `--` rather than being guessed. A second real-account login and switch still need broader field validation; this integration is best effort.
+For experimental Gemini support, the app imports the currently signed-in consumer `agy` account. **Add Gemini Account** and Reconnect start the installed CLI's `agy acp --login` flow. After you sign in with Google in the browser, Google shows a code: paste it, or the address of that page, into the small Gemini Sign-In window that stays above the browser. Closing that window stops the sign-in. Close running `agy` sessions and Antigravity before adding, reconnecting, or switching Gemini accounts; Ramter's Vital refuses these changes rather than terminating your work. Gemini's tracking toggle is in Settings. An unavailable reset time is shown as `--` rather than being guessed. A second real-account login and switch still need broader field validation; this integration is best effort.
 
 ### Windows
 

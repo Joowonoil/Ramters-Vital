@@ -17,8 +17,8 @@ import SwiftUI
 ///     GLASS_OUT=<dir> GLASS_BACKDROP_ONLY=1 GLASS_SCENE_X=1250 GLASS_SCENE_TOP=0 CodexVitals --glass-preview
 ///
 /// A shot is `style:light|dark:scene`, where the scene is one of `list`, `rows`, `stress`, `settings`, `empty`,
-/// `search`, `loading`, `errors`, `margins`, `overflow`, `star`, `logo`, `support` (Settings, from its foot) and
-/// `gemini` (waiting for the code of a Gemini sign-in). The second form drives the presenter through
+/// `search`, `loading`, `errors`, `margins`, `overflow`, `star`, `logo` and `support` (Settings, from its foot).
+/// The second form drives the presenter through
 /// opening, growing, changing hosts and closing, and writes what it measured to `mechanics.txt`; with
 /// `GLASS_LIVE=1` it also comes forward once, to ask where clicks would land and to press Escape. The third
 /// photographs the lamp at the top and the bottom of its breath and measures what the breathing costs.
@@ -119,11 +119,10 @@ final class GlassPreview {
 
     /// A panel in the given style, hung from the anchor, that nobody can click.
     private func makePanel(style: PanelStyle, dark: Bool, scene: String) -> PanelPresenter {
-        let sample = ["star": "rows", "logo": "rows", "gemini": "rows"][scene] ?? scene
+        let sample = ["star": "rows", "logo": "rows"][scene] ?? scene
         ContentView.heightLimitForPreview = scene == "overflow" ? 470 : nil
         let viewModel = SanitizedScreenshotRenderer.glassPreviewViewModel(scene: sample)
         viewModel.panelStyle = style
-        if scene == "gemini" { viewModel.showGeminiCodeEntryForPreview(sent: false) }
         self.viewModel = viewModel
         let star = GitHubStarPromptModel(defaults: UserDefaults(suiteName: "GlassPreview")!)
         if scene == "star" { star.presentForPreview() }
