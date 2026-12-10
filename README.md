@@ -17,6 +17,10 @@
 </p>
 
 <p align="center">
+  <img src="docs/promo.jpg" alt="Ramter's Vital: Codex, Claude and Gemini usage in the Mac menu bar" width="900">
+</p>
+
+<p align="center">
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/v1.12.6/RamtersVital-1.12.6.dmg"><strong>Download for macOS</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Joowonoil/Ramters-Vital/releases/download/windows-v1.1.2/CodexVitals-Windows-1.1.2-Setup.exe"><strong>Download for Windows</strong></a>
